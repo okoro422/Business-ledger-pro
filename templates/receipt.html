@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Write Receipt | Bizledger Pro</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <p class="brand-title">Bizledger pro</p>
+                <p class="brand-sub">OPERATIONS AND ACCOUNTS</p>
+            </div>
+            <p class="module">ledger modules</p>
+            <ul class="sidebar-list">
+                <li class="sidebar-item">
+                    <a href="/dashboard" class="sidebar-link {% if active_route == '/' or active_route == '/dashboard' %}active{% endif %}" {% if active_route == '/' or active_route == '/dashboard' %}aria-current="page"{% endif %}>Executive Dashboard</a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/pricebook" class="sidebar-link {% if active_route == '/pricebook' %}active{% endif %}" {% if active_route == '/pricebook' %}aria-current="page"{% endif %}>Price book</a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/receipt" class="sidebar-link {% if active_route == '/receipt' %}active{% endif %}" {% if active_route == '/receipt' %}aria-current="page"{% endif %}>Write Receipt</a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/credit" class="sidebar-link {% if active_route == '/credit' %}active{% endif %}" {% if active_route == '/credit' %}aria-current="page"{% endif %}><span>Credit &amp; Debtors book</span><span class="nav-badge">3</span></a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/sales-archives" class="sidebar-link {% if active_route == '/sales-archives' %}active{% endif %}" {% if active_route == '/sales-archives' %}aria-current="page"{% endif %}><span>Sales &amp; Receipt Archives</span><span class="nav-badge">16</span></a>
+                </li>
+            </ul>
+            <div class="aside-bottom">
+                <p class="company-name">AO</p>
+                <div class="rank-container">
+                    <h4>Account Office</h4>
+                    <p class="place">Kano, Nigeria</p>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <nav class="topbar">
+                <header class="page-header">
+                    <div class="project-name">
+                        <h2>Write Receipt</h2>
+                        <p>Create a new receipt and record payment</p>
+                    </div>
+                    <span id="today-date">{{ date }}</span>
+                </header>
+            </nav>
+
+            <section class="receipt-page-section" aria-label="Create receipt">
+                <form id="receipt-form">
+                    <article class="panel-card receipt-details-card">
+                        <div class="panel-head receipt-panel-head">
+                            <h3>Receipt Details</h3>
+                            <div class="receipt-head-right">
+                                <a href="#live-receipt-drawer" class="panel-link" id="open-receipt-drawer" aria-haspopup="dialog" aria-controls="live-receipt-drawer">View Live Receipt</a>
+                                <span class="receipt-no-meta"><strong>{{ receipt_no }}</strong></span>
+                            </div>
+                        </div>
+
+                        <div class="receipt-details-grid">
+                            <div class="field-group">
+                                <label for="customer-name">Customer Name</label>
+                                <input type="text" id="customer-name" name="customer_name" class="search-input" placeholder="Pick a credit customer or type a walk-in">
+                            </div>
+                            <div class="field-group">
+                                <label for="customer-phone">Phone Number</label>
+                                <input type="tel" id="customer-phone" name="customer_phone" class="search-input" placeholder="080x xxx xxxx">
+                            </div>
+                            <div class="field-group">
+                                <label for="receipt-date">Date</label>
+                                <input type="date" id="receipt-date" name="receipt_date" class="search-input" value="{{ iso_date }}">
+                            </div>
+                        </div>
+
+                        <fieldset class="payment-mode-field">
+                            <legend>Payment Mode</legend>
+                            <div class="payment-mode-options">
+                                <label class="payment-mode-option is-selected">
+                                    <input type="radio" name="payment_type" value="Cash" checked>
+                                    <span>Cash</span>
+                                </label>
+                                <label class="payment-mode-option">
+                                    <input type="radio" name="payment_type" value="Bank Transfer">
+                                    <span>Bank Transfer</span>
+                                </label>
+                                <label class="payment-mode-option">
+                                    <input type="radio" name="payment_type" value="POS">
+                                    <span>POS</span>
+                                </label>
+                                <label class="payment-mode-option">
+                                    <input type="radio" name="payment_type" value="Credit / On Account">
+                                    <span>Credit / On Account</span>
+                                </label>
+                            </div>
+                        </fieldset>
+                    </article>
+
+                    <article class="panel-card receipt-items-card">
+                        <div class="panel-head receipt-panel-head">
+                            <h3>Line Items</h3>
+                            <div class="receipt-head-actions">
+                                <button type="button" class="btn btn-secondary btn-compact" id="clear-rows">Clear</button>
+                                <button type="button" class="btn btn-secondary btn-compact" id="add-row">Add Row</button>
+                            </div>
+                        </div>
+                        <p class="receipt-keyboard-hint"><kbd>Enter</kbd> new row below <kbd>Tab</kbd> next cell <kbd>↑</kbd><kbd>↓</kbd> between rows</p>
+
+                        <div class="receipt-table-scroll">
+                            <table class="receipt-items-table">
+                                <thead>
+                                    <tr>
+                                        <th class="receipt-col-number">S/N</th>
+                                        <th class="receipt-col-name">Name of goods</th>
+                                        <th class="receipt-col-unit">Unit</th>
+                                        <th class="receipt-col-quantity">Quantity</th>
+                                        <th class="receipt-col-price">Unit price (₦)</th>
+                                        <th class="receipt-col-discount">Discount (%)</th>
+                                        <th class="receipt-col-amount">Amount (₦)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="receipt-items">
+                                    <tr class="receipt-item-row">
+                                        <td class="receipt-row-number">1</td>
+                                        <td><input class="receipt-cell-input item-name" aria-label="Item name, row 1" placeholder="Type to search the Price Book..." autocomplete="off"></td>
+                                        <td><input class="receipt-cell-input item-unit" aria-label="Unit, row 1" placeholder="Unit"></td>
+                                        <td><input class="receipt-cell-input item-quantity" aria-label="Quantity, row 1" type="number" min="0" step="any" value="0"></td>
+                                        <td><input class="receipt-cell-input item-price" aria-label="Unit price in naira, row 1" type="number" min="0" step="0.01" value="0"></td>
+                                        <td><input class="receipt-cell-input item-discount" aria-label="Discount percent, row 1" type="number" min="0" max="100" step="0.01" value="0"></td>
+                                        <td class="receipt-line-amount">0.00</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <button type="button" class="receipt-add-row-link" id="add-row-bottom">Add Row</button>
+                        <p class="receipt-item-count" id="receipt-item-count">1 line</p>
+                    </article>
+
+                    <article class="panel-card receipt-totals-card">
+                        <div class="receipt-payment-inputs">
+                            <div class="field-group receipt-total-field">
+                                <label for="overall-discount">Overall Discount (₦)</label>
+                                <input type="number" id="overall-discount" class="search-input" min="0" step="0.01" value="0">
+                            </div>
+                            <label class="receipt-vat-option">
+                                <input type="checkbox" id="vat-enabled">
+                                <span>Add VAT (7.5%)</span>
+                            </label>
+                            <div class="field-group receipt-total-field">
+                                <label for="amount-paid">Amount Paid (₦)</label>
+                                <input type="number" id="amount-paid" class="search-input" min="0" step="0.01" value="0">
+                                <small>Defaults to the grand total.</small>
+                            </div>
+                        </div>
+                        <dl class="receipt-totals-list">
+                            <div><dt>Subtotal</dt><dd>₦<span id="subtotal-value">0.00</span></dd></div>
+                            <div><dt>Overall discount</dt><dd class="receipt-discount-value">−₦<span id="overall-discount-value">0.00</span></dd></div>
+                            <div id="vat-total-row" hidden><dt>VAT (7.5%)</dt><dd>₦<span id="vat-value">0.00</span></dd></div>
+                            <div class="receipt-grand-total"><dt>Grand Total</dt><dd>₦<span id="grand-total-value">0.00</span></dd></div>
+                            <div><dt>Amount paid</dt><dd class="receipt-paid-value">₦<span id="amount-paid-value">0.00</span></dd></div>
+                            <div class="receipt-balance-total"><dt>Balance due</dt><dd>₦<span id="balance-value">0.00</span></dd></div>
+                        </dl>
+                    </article>
+
+                    <div class="receipt-action-buttons">
+                        <button type="reset" class="btn btn-secondary" id="discard-receipt">Discard</button>
+                        <button type="button" class="btn btn-primary" id="issue-receipt">Issue Receipt · ₦<span id="issue-total">0.00</span></button>
+                    </div>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <div class="receipt-backdrop" id="receipt-backdrop" hidden></div>
+    <aside class="receipt-drawer" id="live-receipt-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-receipt-title" hidden>
+        <div class="receipt-drawer__head">
+            <div>
+                <h3 id="drawer-receipt-title">Live Official Receipt</h3>
+                <p class="kpi-meta">Updates as you type</p>
+            </div>
+            <button type="button" class="btn btn-secondary" id="close-receipt-drawer">Close</button>
+        </div>
+        <div class="receipt-paper">
+            <header class="receipt-paper__brand">
+                <h2>OMAK RESOURCES NIG.CO</h2>
+                <p>Abuja, Nigeria</p>
+                <p>OFFICIAL RECEIPT</p>
+                <strong id="preview-receipt-no">{{ receipt_no }}</strong>
+                <time id="preview-date">{{ display_date }}</time>
+            </header>
+            <div class="receipt-paper__customer">
+                <div><span>Received from</span><strong id="preview-customer">Walk-in Customer</strong></div>
+                <div><span>Payment mode</span><strong id="preview-payment">Cash</strong></div>
+            </div>
+            <div class="receipt-preview-table-wrap">
+                <table class="receipt-preview-table">
+                    <thead><tr><th>S/N</th><th>Description</th><th>Qty.</th><th>Rate</th><th>Disc.</th><th>Amount</th></tr></thead>
+                    <tbody id="preview-items"></tbody>
+                </table>
+            </div>
+            <dl class="receipt-paper-totals">
+                <div><dt>Subtotal</dt><dd>₦<span id="preview-subtotal">0.00</span></dd></div>
+                <div><dt>Discount</dt><dd>−₦<span id="preview-discount">0.00</span></dd></div>
+                <div id="preview-vat-row" hidden><dt>VAT</dt><dd>₦<span id="preview-vat">0.00</span></dd></div>
+                <div class="receipt-paper-grand-total"><dt>Grand Total</dt><dd>₦<span id="preview-total">0.00</span></dd></div>
+                <div><dt>Amount Paid</dt><dd>₦<span id="preview-paid">0.00</span></dd></div>
+                <div class="receipt-paper-balance"><dt>Balance Due</dt><dd>₦<span id="preview-balance">0.00</span></dd></div>
+            </dl>
+            <p class="receipt-paper-note" id="preview-phone"></p>
+            <footer class="receipt-paper__footer">
+                <strong id="preview-payment-status">PAID IN FULL</strong>
+                <p>Goods sold are not returnable after leaving the premises. Thank you for your patronage.</p>
+            </footer>
+        </div>
+        <button type="button" class="btn btn-primary receipt-print-button" id="print-receipt">Print Receipt</button>
+    </aside>
+
+    <script>
+      const receiptForm = document.getElementById("receipt-form");
+      const itemsBody = document.getElementById("receipt-items");
+      const drawer = document.getElementById("live-receipt-drawer");
+      const backdrop = document.getElementById("receipt-backdrop");
+      const openReceiptLink = document.getElementById("open-receipt-drawer");
+      const closeReceiptButton = document.getElementById("close-receipt-drawer");
+      const customerInput = document.getElementById("customer-name");
+      const phoneInput = document.getElementById("customer-phone");
+      const dateInput = document.getElementById("receipt-date");
+      const discountInput = document.getElementById("overall-discount");
+      const paidInput = document.getElementById("amount-paid");
+      const vatInput = document.getElementById("vat-enabled");
+      let paidAmountWasEdited = false;
+      let previousFocus = null;
+      let drawerCloseTimer = null;
+
+      const money = (amount) => new Intl.NumberFormat("en-NG", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(Number.isFinite(amount) ? amount : 0);
+
+      const numericValue = (input) => Math.max(0, Number.parseFloat(input.value) || 0);
+
+      function createItemRow() {
+        const row = document.createElement("tr");
+        row.className = "receipt-item-row";
+        row.innerHTML = `
+          <td class="receipt-row-number"></td>
+          <td><input class="receipt-cell-input item-name" aria-label="Item name" placeholder="Type to search the Price Book..." autocomplete="off"></td>
+          <td><input class="receipt-cell-input item-unit" aria-label="Unit" placeholder="Unit"></td>
+          <td><input class="receipt-cell-input item-quantity" aria-label="Quantity" type="number" min="0" step="any" value="0"></td>
+          <td><input class="receipt-cell-input item-price" aria-label="Unit price in naira" type="number" min="0" step="0.01" value="0"></td>
+          <td><input class="receipt-cell-input item-discount" aria-label="Discount percent" type="number" min="0" max="100" step="0.01" value="0"></td>
+          <td class="receipt-line-amount">0.00</td>`;
+        itemsBody.appendChild(row);
+        updateReceipt();
+        return row;
+      }
+
+      function getItems() {
+        return Array.from(itemsBody.querySelectorAll(".receipt-item-row")).map((row) => {
+          const quantity = numericValue(row.querySelector(".item-quantity"));
+          const price = numericValue(row.querySelector(".item-price"));
+          const discount = Math.min(100, numericValue(row.querySelector(".item-discount")));
+          const gross = quantity * price;
+          const amount = gross * (1 - discount / 100);
+          row.querySelector(".receipt-line-amount").textContent = money(amount);
+          return {
+            name: row.querySelector(".item-name").value.trim(),
+            unit: row.querySelector(".item-unit").value.trim(),
+            quantity,
+            price,
+            discount,
+            discountAmount: gross - amount,
+            amount
+          };
+        });
+      }
+
+      function updateReceipt() {
+        const items = getItems();
+        const subtotal = items.reduce((sum, item) => sum + item.amount, 0);
+        const discount = Math.min(subtotal, numericValue(discountInput));
+        const taxableTotal = Math.max(0, subtotal - discount);
+        const vat = vatInput.checked ? taxableTotal * 0.075 : 0;
+        const total = taxableTotal + vat;
+
+        if (!paidAmountWasEdited) paidInput.value = total.toFixed(2);
+        const paid = numericValue(paidInput);
+        const balance = Math.max(0, total - paid);
+
+        document.getElementById("receipt-item-count").textContent = `${items.length} ${items.length === 1 ? "line" : "lines"}`;
+        document.getElementById("subtotal-value").textContent = money(subtotal);
+        document.getElementById("overall-discount-value").textContent = money(discount);
+        document.getElementById("vat-value").textContent = money(vat);
+        document.getElementById("vat-total-row").hidden = !vatInput.checked;
+        document.getElementById("grand-total-value").textContent = money(total);
+        document.getElementById("amount-paid-value").textContent = money(paid);
+        document.getElementById("balance-value").textContent = money(balance);
+        document.getElementById("issue-total").textContent = money(total);
+
+        document.getElementById("preview-customer").textContent = customerInput.value.trim() || "Walk-in Customer";
+        document.getElementById("preview-payment").textContent = receiptForm.elements.payment_type.value;
+        document.getElementById("preview-subtotal").textContent = money(subtotal);
+        document.getElementById("preview-discount").textContent = money(discount);
+        document.getElementById("preview-vat").textContent = money(vat);
+        document.getElementById("preview-vat-row").hidden = !vatInput.checked;
+        document.getElementById("preview-total").textContent = money(total);
+        document.getElementById("preview-paid").textContent = money(paid);
+        document.getElementById("preview-balance").textContent = money(balance);
+        document.getElementById("preview-payment-status").textContent = balance > 0 ? "BALANCE DUE" : "PAID IN FULL";
+        document.getElementById("preview-phone").textContent = phoneInput.value.trim() ? `Phone / reference: ${phoneInput.value.trim()}` : "";
+
+        const previewItems = document.getElementById("preview-items");
+        previewItems.replaceChildren();
+        items.forEach((item, index) => {
+          if (!item.name && item.quantity === 0 && item.price === 0) return;
+          const row = document.createElement("tr");
+          [String(index + 1), item.name || "Item", item.quantity ? `${item.quantity}${item.unit ? ` ${item.unit}` : ""}` : "—", money(item.price), money(item.discountAmount), money(item.amount)].forEach((value) => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+          });
+          previewItems.appendChild(row);
+        });
+        if (!previewItems.children.length) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = 6;
+          cell.textContent = "No items added";
+          row.appendChild(cell);
+          previewItems.appendChild(row);
+        }
+
+        const dateValue = dateInput.value;
+        const date = dateValue ? new Date(`${dateValue}T00:00:00`) : null;
+        document.getElementById("preview-date").textContent = date && !Number.isNaN(date.getTime())
+          ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date)
+          : "—";
+      }
+
+      function renumberRows() {
+        Array.from(itemsBody.querySelectorAll(".receipt-item-row")).forEach((row, index) => {
+          row.querySelector(".receipt-row-number").textContent = String(index + 1);
+        });
+      }
+
+      function addItemRow(focus = false) {
+        const row = createItemRow();
+        renumberRows();
+        if (focus) row.querySelector(".item-name").focus();
+      }
+
+      function openLiveReceipt(event) {
+        event.preventDefault();
+        window.clearTimeout(drawerCloseTimer);
+        previousFocus = document.activeElement;
+        updateReceipt();
+        document.body.classList.add("receipt-drawer-open");
+        drawer.hidden = false;
+        backdrop.hidden = false;
+        requestAnimationFrame(() => {
+          drawer.classList.add("is-open");
+          backdrop.classList.add("is-open");
+          closeReceiptButton.focus();
+        });
+      }
+
+      function closeLiveReceipt() {
+        if (drawer.hidden) return;
+        drawer.classList.remove("is-open");
+        backdrop.classList.remove("is-open");
+        drawerCloseTimer = window.setTimeout(() => {
+          drawer.hidden = true;
+          backdrop.hidden = true;
+          document.body.classList.remove("receipt-drawer-open");
+          if (previousFocus instanceof HTMLElement) previousFocus.focus();
+        }, 200);
+      }
+
+      document.getElementById("add-row").addEventListener("click", () => addItemRow(true));
+      document.getElementById("add-row-bottom").addEventListener("click", () => addItemRow(true));
+      document.getElementById("clear-rows").addEventListener("click", () => {
+        itemsBody.replaceChildren();
+        addItemRow(false);
+      });
+      itemsBody.addEventListener("input", updateReceipt);
+      [customerInput, phoneInput, dateInput, discountInput, paidInput].forEach((input) => {
+        input.addEventListener("input", () => {
+          if (input === paidInput) paidAmountWasEdited = true;
+          updateReceipt();
+        });
+      });
+      vatInput.addEventListener("change", updateReceipt);
+      receiptForm.querySelectorAll('input[name="payment_type"]').forEach((radio) => {
+        radio.addEventListener("change", () => {
+          receiptForm.querySelectorAll(".payment-mode-option").forEach((option) => {
+            option.classList.toggle("is-selected", option.querySelector("input").checked);
+          });
+          updateReceipt();
+        });
+      });
+
+      itemsBody.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          if (!event.target.matches(".item-name, .item-unit")) return;
+          const currentRow = event.target.closest(".receipt-item-row");
+          const rows = Array.from(itemsBody.querySelectorAll(".receipt-item-row"));
+          const currentIndex = rows.indexOf(currentRow);
+          const nextRow = rows[currentIndex + (event.key === "ArrowUp" ? -1 : 1)];
+          if (nextRow) {
+            event.preventDefault();
+            const matchingInput = nextRow.querySelector(`.${Array.from(event.target.classList).find((className) => className.startsWith("item-"))}`);
+            if (matchingInput) matchingInput.focus();
+          }
+          return;
+        }
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        const row = event.target.closest(".receipt-item-row");
+        const isLastRow = row === itemsBody.lastElementChild;
+        const hasContent = Array.from(row.querySelectorAll("input")).some((input) => input.value.trim() && input.value !== "0");
+        if (isLastRow && hasContent) addItemRow(true);
+      });
+
+      openReceiptLink.addEventListener("click", openLiveReceipt);
+      closeReceiptButton.addEventListener("click", closeLiveReceipt);
+      backdrop.addEventListener("click", closeLiveReceipt);
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !drawer.hidden) closeLiveReceipt();
+        if (event.key === "Tab" && !drawer.hidden) {
+          const focusableElements = Array.from(drawer.querySelectorAll("button:not([disabled]), a[href], input:not([disabled])"));
+          const firstElement = focusableElements[0];
+          const lastElement = focusableElements[focusableElements.length - 1];
+          if (event.shiftKey && document.activeElement === firstElement) {
+            event.preventDefault();
+            lastElement.focus();
+          } else if (!event.shiftKey && document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement.focus();
+          }
+        }
+      });
+      document.getElementById("issue-receipt").addEventListener("click", openLiveReceipt);
+      document.getElementById("print-receipt").addEventListener("click", () => window.print());
+
+      receiptForm.addEventListener("reset", () => {
+        window.setTimeout(() => {
+          itemsBody.replaceChildren();
+          addItemRow(false);
+          paidAmountWasEdited = false;
+          receiptForm.querySelectorAll(".payment-mode-option").forEach((option) => {
+            option.classList.toggle("is-selected", option.querySelector("input").checked);
+          });
+          updateReceipt();
+        });
+      });
+
+      updateReceipt();
+    </script>
+</body>
+</html>

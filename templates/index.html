@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OMAK Executive Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+            <p class="brand-title">Bizledger pro</p>
+            <p class="brand-sub">OPERATIONS AND ACCOUNTS </p>
+            </div>
+            <p class="module">ledger modules</p>
+
+            <!-- sidebar list -->
+            <ul class="sidebar-list">
+                <li class="sidebar-item">
+                    <a href="/dashboard" class="sidebar-link {% if active_route == '/' or active_route == '/dashboard' %}active{% endif %}" {% if active_route == '/' or active_route == '/dashboard' %}aria-current="page"{% endif %}>Executive Dashboard</a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/pricebook" class="sidebar-link {% if active_route == '/pricebook' %}active{% endif %}" {% if active_route == '/pricebook' %}aria-current="page"{% endif %}>Price book</a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/receipt" class="sidebar-link {% if active_route == '/receipt' %}active{% endif %}" {% if active_route == '/receipt' %}aria-current="page"{% endif %}>Write Receipt</a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/credit" class="sidebar-link {% if active_route == '/credit' %}active{% endif %}" {% if active_route == '/credit' %}aria-current="page"{% endif %}><span>Credit &amp; Debtors book</span><span class="nav-badge">3</span></a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/sales-archives" class="sidebar-link {% if active_route == '/sales-archives' %}active{% endif %}" {% if active_route == '/sales-archives' %}aria-current="page"{% endif %}><span>Sales &amp; Receipt Archives</span><span class="nav-badge">16</span></a>
+                </li>
+            </ul>
+
+            <!-- aside bottom -->
+             <div class="aside-bottom">
+                <p class="company-name">AO</p>
+                <div class="rank-container">
+                    <h4>Account Office</h4>
+                    <p class="place">Kano, Nigeria</p>
+                </div>
+             </div>
+        </aside>
+
+       <main class="main-content">
+            <nav class="topbar">
+                <header class="page-header">
+                    <div class="project-name">
+                        <h2>Executive Dashboard</h2>
+                        <p>Business overview and ledger activity</p>
+                    </div>
+                    <span id="today-date">{{ date }}</span>
+                </header>
+            </nav>
+
+            <div class="action-buttons">
+                <button type="button" class="btn btn-primary">Write New Receipt</button>
+                <button type="button" class="btn btn-secondary">Record Credit Payment</button>
+                <button type="button" class="btn btn-secondary">Add Item Price</button>
+            </div>
+
+           <!-- review cards -->
+            <div class="review-cards">
+                <div class="card">
+                    <h3>TODAY'S TOTAL SALES</h3>
+                    <p class="kpi-value">₦{{ total_receipts }}</p>
+                    <p class="kpi-meta">{{ receipts_count }} receipts issued today <span class="kpi-change">+{{ daily_sales_change }}%</span></p>
+                </div>
+                <div class="card">
+                    <h3>OUTSTANDING CUSTOMER CREDIT</h3>
+                    <p class="kpi-value kpi-value--warning">₦{{ total_credit_payments }}</p>
+                    <p class="kpi-meta">{{ debtors_count }} debtors &middot; ₦{{ overdue_credit }} overdue <span class="kpi-change">+{{ daily_credit_change }}%</span></p>
+                </div>
+                <div class="card">
+                    <h3>TOTAL CATALOG ITEMS</h3>
+                    <p class="kpi-value">{{ total_items }}</p>
+                    <p class="kpi-meta">across {{ categories_count }} categories <span class="kpi-change">+{{ daily_catalog_change }}%</span></p>
+                </div>
+                <div class="card card--split">
+                    <div class="card-head">
+                        <h3>CASH VS. CREDIT</h3>
+                        <div class="period-toggle" role="group" aria-label="Time period">
+                            <button type="button" class="period-btn is-active">Today</button>
+                            <button type="button" class="period-btn">30 days</button>
+                        </div>
+                    </div>
+                    <div class="cash-credit-bar" aria-hidden="true">
+                        <span class="bar-cash"></span>
+                        <span class="bar-credit"></span>
+                    </div>
+                    <div class="cash-credit-legend">
+                        <div>
+                            <span class="legend-dot">Cash received</span>
+                            <strong class="legend-amount legend-amount--cash">₦{{ cash_received }}</strong>
+                        </div>
+                        <div>
+                            <span class="legend-dot">On credit</span>
+                            <strong class="legend-amount legend-amount--credit">₦{{ on_credit }}</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+         <!-- chart bar section -->
+                <section class="dashboard-panels" aria-label="Sales trend and largest debtors">
+<article class="panel-card">
+  <div class="panel-head">
+    <h3>SALES TREND</h3>
+    <span class="panel-badge">Last 14 days · peak ₦{{ peak_sale }}</span>
+  </div>
+  <div class="chart-box">
+    <svg class="trend-svg" viewBox="0 0 420 140" role="img" aria-label="14-day sales bar chart">
+      <line class="grid-line" x1="0" y1="22" x2="420" y2="22" />
+      <line class="grid-line" x1="0" y1="72" x2="420" y2="72" />
+      <line class="grid-line" x1="0" y1="122" x2="420" y2="122" />
+      {% for bar in trend_bars %}
+      <rect
+        class="trend-bar"
+        x="{{ bar.x }}"
+        y="{{ bar.y }}"
+        width="{{ bar.width }}"
+        height="{{ bar.height }}"
+        rx="4"
+      />
+      {% endfor %}
+    </svg>
+    <div class="trend-labels">
+      {% for label in trend_labels %}
+      <span>{{ label }}</span>
+      {% endfor %}
+    </div>
+  </div>
+</article>
+                    <article class="panel-card debtors-card">
+                        <div class="panel-head">
+                            <h3>LARGEST DEBTORS</h3>
+                            <a href="/credit" class="panel-link">View book</a>
+                        </div>
+                        <div class="debtor-list">
+                            {% for debtor in debtors %}
+                            <div class="debtor-row">
+                                <div class="debtor-details">
+                                    <strong>{{ debtor.name }}</strong>
+                                    <span class="debtor-status debtor-status--{{ debtor.type }}">{{ debtor.status }}</span>
+                                </div>
+                                <strong class="debtor-amount">₦{{ debtor.amount }}</strong>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </article>
+                </section>
+
+                <!-- recent ledger activity -->
+<!-- recent ledger activity -->
+            <section class="ledger-activity-section" aria-label="Recent ledger activity">
+                <article class="panel-card">
+                    <div class="panel-head">
+                        <h3>RECENT LEDGER ACTIVITY</h3>
+                        <a href="/sales-archives" class="panel-link">View all</a>
+                    </div>
+                    <div class="activity-table-wrap">
+                        <table class="activity-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Entry</th>
+                                    <th scope="col">Account</th>
+                                    <th scope="col" class="amount-column">Amount (&#8358;)</th>
+                                    <th scope="col">Type</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in recent_activities %}
+                                <tr>
+                                    <td class="activity-date">{{ item.date }}</td>
+                                    <td class="activity-title">{{ item.entry }}</td>
+                                    <td class="activity-account">{{ item.account }}</td>
+                                    <td class="activity-amount">{{ item.amount }}</td>
+                                    <td>
+                                        <span class="activity-badge activity-badge--{{ item.status }}">{{ item.entry_type }}</span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            </section>
+      </main>
+    </div>
+</body>
+</html>

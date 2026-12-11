@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales &amp; Receipt Archive | Bizledger Pro</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <p class="brand-title">Bizledger pro</p>
+                <p class="brand-sub">OPERATIONS AND ACCOUNTS</p>
+            </div>
+            <p class="module">ledger modules</p>
+            <ul class="sidebar-list">
+                <li class="sidebar-item"><a href="/dashboard" class="sidebar-link {% if active_route == '/dashboard' or active_route == '/' %}active{% endif %}">Executive Dashboard</a></li>
+                <li class="sidebar-item"><a href="/pricebook" class="sidebar-link {% if active_route == '/pricebook' %}active{% endif %}">Price book</a></li>
+                <li class="sidebar-item"><a href="/receipt" class="sidebar-link {% if active_route == '/receipt' %}active{% endif %}">Write Receipt</a></li>
+                <li class="sidebar-item"><a href="/credit" class="sidebar-link {% if active_route == '/credit' %}active{% endif %}"><span>Credit &amp; Debtors book</span><span class="nav-badge">3</span></a></li>
+                <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link active" aria-current="page"><span>Sales &amp; Receipt Archives</span><span class="nav-badge">{{ receipt_count }}</span></a></li>
+            </ul>
+            <div class="aside-bottom">
+                <p class="company-name">AO</p>
+                <div class="rank-container"><h4>Account Office</h4><p class="place">Kano, Nigeria</p></div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <nav class="topbar">
+                <header class="page-header">
+                    <div class="project-name">
+                        <h2>Sales &amp; Receipt Archive</h2>
+                        <p>Every receipt, searchable</p>
+                    </div>
+                    <span id="today-date">{{ date }}</span>
+                </header>
+            </nav>
+
+            <section class="archive-page-section" aria-label="Sales and receipt archive">
+                <article class="ledger-data-card archive-card">
+                    <div class="archive-controls">
+                        <label class="archive-search">
+                            <span class="sr-only">Search receipts</span>
+                            <input type="search" id="archive-search" class="search-input" placeholder="Search receipt no., customer or item">
+                        </label>
+                        <div class="ledger-filter-pills archive-filter-pills" role="group" aria-label="Filter receipts">
+                            <button type="button" class="filter-pill is-active" data-archive-filter="all">All <span>{{ receipt_count }}</span></button>
+                            <button type="button" class="filter-pill" data-archive-filter="paid">Paid <span>{{ paid_count }}</span></button>
+                            <button type="button" class="filter-pill" data-archive-filter="unpaid">Credit / Unpaid <span>{{ unpaid_count }}</span></button>
+                            <button type="button" class="filter-pill" data-archive-filter="overdue">Overdue <span>{{ overdue_count }}</span></button>
+                        </div>
+                        <button type="button" class="btn btn-secondary archive-export-button" id="export-archive">Export view</button>
+                    </div>
+
+                    <div class="ledger-table-scroll archive-table-scroll">
+                        <table class="ledger-data-table archive-data-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Receipt #</th>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Customer</th>
+                                    <th scope="col" class="number-cell">Items</th>
+                                    <th scope="col">Mode</th>
+                                    <th scope="col" class="number-cell">Total (₦)</th>
+                                    <th scope="col" class="number-cell">Paid (₦)</th>
+                                    <th scope="col" class="number-cell">Owing Now (₦)</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="archive-receipt-rows">
+                                {% for receipt in receipts %}
+                                <tr class="archive-receipt-row" data-status="{{ receipt.status }}" data-search="{{ (receipt.number ~ ' ' ~ receipt.date ~ ' ' ~ receipt.customer ~ ' ' ~ receipt.mode) | lower }}">
+                                    <td class="archive-receipt-number">{{ receipt.number }}</td>
+                                    <td class="archive-date">{{ receipt.date }}</td>
+                                    <td class="archive-customer">{{ receipt.customer }}</td>
+                                    <td class="number-cell">{{ receipt["items"] }}</td>
+                                    <td class="archive-mode">{{ receipt.mode }}</td>
+                                    <td class="number-cell">{{ receipt.total_display }}</td>
+                                    <td class="number-cell paid-cell">{{ receipt.paid_display }}</td>
+                                    <td class="number-cell {% if receipt.owing %}balance-cell balance-cell--{{ receipt.status }}{% else %}muted-cell{% endif %}">{{ receipt.owing_display if receipt.owing else "—" }}</td>
+                                    <td><span class="ledger-status ledger-status--{{ receipt.status }}">{{ receipt.status_label }}</span></td>
+                                    <td><button type="button" class="archive-reprint-button" data-receipt="{{ receipt.number }}">Reprint</button></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="archive-table-footer">
+                        <span id="archive-result-count">{{ receipt_count }} receipts</span>
+                        <strong>Total {{ receipt_count }} receipts · ₦{{ total_sales }}</strong>
+                    </div>
+                    <p class="ledger-empty-state" id="archive-empty-state" hidden>No receipts match your search.</p>
+                </article>
+            </section>
+        </main>
+    </div>
+    <script>
+      const archiveSearch = document.getElementById("archive-search");
+      const archiveRows = Array.from(document.querySelectorAll(".archive-receipt-row"));
+      const archiveFilters = Array.from(document.querySelectorAll("[data-archive-filter]"));
+      const archiveResultCount = document.getElementById("archive-result-count");
+      let activeArchiveFilter = "all";
+
+      function filterArchive() {
+        const query = archiveSearch.value.trim().toLowerCase();
+        let visibleCount = 0;
+        archiveRows.forEach((row) => {
+          const matchesQuery = row.dataset.search.includes(query);
+          const isUnpaid = row.dataset.status !== "paid";
+          const matchesStatus = activeArchiveFilter === "all"
+            || (activeArchiveFilter === "unpaid" && isUnpaid)
+            || row.dataset.status === activeArchiveFilter;
+          row.hidden = !(matchesQuery && matchesStatus);
+          if (!row.hidden) visibleCount += 1;
+        });
+        archiveResultCount.textContent = `${visibleCount} ${visibleCount === 1 ? "receipt" : "receipts"}`;
+        document.getElementById("archive-empty-state").hidden = visibleCount > 0;
+      }
+
+      archiveSearch.addEventListener("input", filterArchive);
+      archiveFilters.forEach((button) => {
+        button.addEventListener("click", () => {
+          activeArchiveFilter = button.dataset.archiveFilter;
+          archiveFilters.forEach((filter) => filter.classList.toggle("is-active", filter === button));
+          filterArchive();
+        });
+      });
+
+      document.getElementById("export-archive").addEventListener("click", () => {
+        const visibleRows = archiveRows.filter((row) => !row.hidden);
+        const lines = [["Receipt #", "Date", "Customer", "Items", "Mode", "Total", "Paid", "Owing", "Status"]];
+        visibleRows.forEach((row) => {
+          lines.push(Array.from(row.cells).slice(0, 9).map((cell) => cell.textContent.trim()));
+        });
+        const csv = lines.map((line) => line.map((value) => `"${value.replace(/"/g, '""')}"`).join(",")).join("\r\n");
+        const file = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        const link = document.createElement("a");
+        const downloadUrl = URL.createObjectURL(file);
+        link.href = downloadUrl;
+        link.download = "sales-receipt-archive.csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      });
+    </script>
+</body>
+</html>

@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OMAK Price Book</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <p class="brand-title">Bizledger pro</p>
+                <p class="brand-sub">OPERATIONS AND ACCOUNTS</p>
+            </div>
+            <p class="module">ledger modules</p>
+
+            <ul class="sidebar-list">
+                <li class="sidebar-item">
+                    <a href="/dashboard" class="sidebar-link {% if active_route == '/' or active_route == '/dashboard' %}active{% endif %}">Executive Dashboard</a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/pricebook" class="sidebar-link {% if active_route == '/pricebook' %}active{% endif %}" aria-current="page">Price book</a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/receipt" class="sidebar-link {% if active_route == '/receipt' %}active{% endif %}">Write Receipt</a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/credit" class="sidebar-link {% if active_route == '/credit' %}active{% endif %}"><span>Credit &amp; Debtors book</span><span class="nav-badge">3</span></a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/sales-archives" class="sidebar-link {% if active_route == '/sales-archives' %}active{% endif %}"><span>Sales &amp; Receipt Archives</span><span class="nav-badge">16</span></a>
+                </li>
+            </ul>
+
+            <div class="aside-bottom">
+                <p class="company-name">AO</p>
+                <div class="rank-container">
+                    <h4>Account Office</h4>
+                    <p class="place">Kano, Nigeria</p>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <nav class="topbar">
+                <header class="page-header">
+                    <div class="project-name">
+                        <h2>Price Book</h2>
+                        <p>Standard catalog items and unit selling prices</p>
+                    </div>
+                    <span id="today-date">{{ date }}</span>
+                </header>
+            </nav>
+
+            <div class="main-subtop">
+                <div class="main-suptop-left">
+                    <div class="search-bar">
+                        <input type="text" placeholder="Search item, SKU or category" class="search-input">
+                    </div>
+                    <div class="field-group">
+                        <select id="category" name="category" class="select-field">
+                            <option value="">All</option>
+                            <option value="building materials">Building Materials</option>
+                            <option value="grains & provisions">Grains &amp; Provisions</option>
+                            <option value="oils & condiments">Oils &amp; Condiments</option>
+                            <option value="electrical & plumbing">Electrical &amp; Plumbing</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="main-subtop-right">
+                    <label class="toggle-pill" for="hide-purchase-costs">
+                        <input type="checkbox" id="hide-purchase-costs" class="toggle-pill__input">
+                        <span class="toggle-pill__track" aria-hidden="true">
+                            <span class="toggle-pill__thumb"></span>
+                        </span>
+                        <span class="toggle-pill__text">Hide purchase costs</span>
+                    </label>
+
+                    <button type="button" class="btn btn-primary" id="open-add-item">Add Item</button>
+                </div>
+            </div>
+
+            <section class="pricebook-section" aria-label="Price book catalog">
+                <article class="panel-card">
+                    <div class="panel-head">
+                        <h3>CATALOG PRICE BOOK</h3>
+                        <span class="panel-badge" id="pricebook-count">{{ total_items }} items</span>
+                    </div>
+
+                    <div class="pricebook-table-shell">
+                        <table class="pricebook-grid" id="pricebook-table">
+                            <thead>
+                                <tr>
+                                    <th class="col-center">S/N</th>
+                                    <th>Item Name</th>
+                                    <th>SKU / Code</th>
+                                    <th>Category</th>
+                                    <th>Unit</th>
+                                    <th class="col-right cost-col">Purchase Cost (₦)</th>
+                                    <th class="col-right">Standard Selling Price (₦)</th>
+                                    <th class="col-right">Margin %</th>
+                                    <th>Last Updated</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pricebook-tbody">
+                                {% for item in pricebook_items %}
+                                <tr class="pricebook-row" data-category="{{ item.category | lower }}" data-search="{{ (item.name ~ ' ' ~ item.sku ~ ' ' ~ item.category) | lower }}">
+                                    <td class="col-center pb-sn">{{ loop.index }}</td>
+                                    <td class="pb-item-name">{{ item.name }}</td>
+                                    <td class="pb-sku">{{ item.sku }}</td>
+                                    <td class="pb-category">{{ item.category }}</td>
+                                    <td class="pb-unit">{{ item.unit }}</td>
+                                    <td class="col-right pb-cost cost-col">{{ item.purchase_cost }}</td>
+                                    <td class="col-right pb-price">{{ item.selling_price }}</td>
+                                    <td class="col-right pb-margin">{{ item.margin }}</td>
+                                    <td class="pb-updated">{{ item.updated_at }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            </section>
+        </main>
+    </div>
+
+    <div class="item-modal-layer" id="item-modal-layer" hidden>
+        <section class="item-modal" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
+            <header class="item-modal__header">
+                <h2 id="item-modal-title">Add Item to Price Book</h2>
+                <button type="button" class="item-modal__dismiss" id="dismiss-item-modal" aria-label="Close dialog">×</button>
+            </header>
+            <form id="add-item-form">
+                <div class="item-modal__body">
+                    <div class="item-modal-field item-modal-field--full">
+                        <label for="new-item-name">Item Name</label>
+                        <input type="text" id="new-item-name" class="search-input" placeholder="e.g. Portland Cement 50kg" required>
+                    </div>
+                    <div class="item-modal-field">
+                        <label for="new-item-sku">SKU / Code</label>
+                        <input type="text" id="new-item-sku" class="search-input" placeholder="DC-50">
+                    </div>
+                    <div class="item-modal-field">
+                        <label for="new-item-category">Category</label>
+                        <input type="text" id="new-item-category" class="search-input" value="Building Materials" required>
+                    </div>
+                    <div class="item-modal-field">
+                        <label for="new-item-unit">Unit</label>
+                        <select id="new-item-unit" class="select-field">
+                            <option>Pcs</option>
+                            <option>Bag</option>
+                            <option>Kg</option>
+                            <option>Litre</option>
+                            <option>Meter</option>
+                            <option>Length</option>
+                            <option>Carton</option>
+                            <option>Jerrycan</option>
+                        </select>
+                    </div>
+                    <div class="item-modal-field item-modal-field--spacer" aria-hidden="true"></div>
+                    <div class="item-modal-field">
+                        <label for="new-item-cost">Purchase Cost (₦)</label>
+                        <input type="number" id="new-item-cost" class="search-input" min="0" step="0.01" value="0.00" required>
+                    </div>
+                    <div class="item-modal-field">
+                        <label for="new-item-price">Standard Selling Price (₦)</label>
+                        <input type="number" id="new-item-price" class="search-input" min="0" step="0.01" value="0.00" required>
+                    </div>
+                    <div class="item-margin-preview">
+                        <span>Margin on selling price</span>
+                        <strong id="new-item-margin">—</strong>
+                    </div>
+                </div>
+                <footer class="item-modal__footer">
+                    <button type="button" class="btn btn-secondary" id="cancel-add-item">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Item</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+
+    <script>
+      const hideCostsCheckbox = document.getElementById("hide-purchase-costs");
+      const pricebookTable = document.getElementById("pricebook-table");
+      const searchInput = document.querySelector(".main-subtop .search-input");
+      const categorySelect = document.getElementById("category");
+      const countBadge = document.getElementById("pricebook-count");
+      const itemModalLayer = document.getElementById("item-modal-layer");
+      const addItemForm = document.getElementById("add-item-form");
+      const openItemModalButton = document.getElementById("open-add-item");
+      let previousItemModalFocus = null;
+
+      function syncPurchaseCosts() {
+        pricebookTable.classList.toggle("is-costs-hidden", hideCostsCheckbox.checked);
+      }
+
+      function filterPricebook() {
+        const query = (searchInput ? searchInput.value : "").trim().toLowerCase();
+        const selectedCategory = (categorySelect ? categorySelect.value : "").trim().toLowerCase();
+        let visibleCount = 0;
+        const rows = Array.from(document.querySelectorAll("#pricebook-tbody .pricebook-row"));
+
+        rows.forEach((row) => {
+          const matchesSearch = !query || row.dataset.search.includes(query);
+          const matchesCategory = !selectedCategory || row.dataset.category === selectedCategory;
+          const show = matchesSearch && matchesCategory;
+          row.style.display = show ? "" : "none";
+          if (show) {
+            visibleCount += 1;
+            const snCell = row.querySelector(".pb-sn");
+            if (snCell) snCell.textContent = visibleCount;
+          }
+        });
+
+        if (countBadge) {
+          countBadge.textContent = `${visibleCount} ${visibleCount === 1 ? "item" : "items"}`;
+        }
+      }
+
+      function updateItemMargin() {
+        const cost = Number.parseFloat(document.getElementById("new-item-cost").value) || 0;
+        const price = Number.parseFloat(document.getElementById("new-item-price").value) || 0;
+        document.getElementById("new-item-margin").textContent = price > 0
+          ? `${(((price - cost) / price) * 100).toFixed(1)}%`
+          : "—";
+      }
+
+      function closeItemModal() {
+        itemModalLayer.hidden = true;
+        document.body.classList.remove("item-modal-open");
+        if (previousItemModalFocus) previousItemModalFocus.focus();
+      }
+
+      function addCategoryOption(category) {
+        const normalizedCategory = category.trim().toLowerCase();
+        const existingOption = Array.from(categorySelect.options).find((option) => option.value.toLowerCase() === normalizedCategory);
+        if (existingOption) return existingOption.value;
+        const option = document.createElement("option");
+        option.value = normalizedCategory;
+        option.textContent = category.trim();
+        categorySelect.appendChild(option);
+        return option.value;
+      }
+
+      openItemModalButton.addEventListener("click", () => {
+        previousItemModalFocus = document.activeElement;
+        itemModalLayer.hidden = false;
+        document.body.classList.add("item-modal-open");
+        document.getElementById("new-item-name").focus();
+      });
+      document.getElementById("dismiss-item-modal").addEventListener("click", closeItemModal);
+      document.getElementById("cancel-add-item").addEventListener("click", closeItemModal);
+      itemModalLayer.addEventListener("click", (event) => {
+        if (event.target === itemModalLayer) closeItemModal();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !itemModalLayer.hidden) closeItemModal();
+        if (event.key === "Tab" && !itemModalLayer.hidden) {
+          const focusableElements = Array.from(itemModalLayer.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled])"));
+          const firstElement = focusableElements[0];
+          const lastElement = focusableElements[focusableElements.length - 1];
+          if (event.shiftKey && document.activeElement === firstElement) {
+            event.preventDefault();
+            lastElement.focus();
+          } else if (!event.shiftKey && document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement.focus();
+          }
+        }
+      });
+      ["new-item-cost", "new-item-price"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", updateItemMargin);
+      });
+
+      addItemForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!addItemForm.reportValidity()) return;
+
+        const name = document.getElementById("new-item-name").value.trim();
+        const sku = document.getElementById("new-item-sku").value.trim() || "—";
+        const category = document.getElementById("new-item-category").value.trim();
+        const unit = document.getElementById("new-item-unit").value;
+        const cost = Number.parseFloat(document.getElementById("new-item-cost").value) || 0;
+        const price = Number.parseFloat(document.getElementById("new-item-price").value) || 0;
+        const margin = price > 0 ? `${(((price - cost) / price) * 100).toFixed(1)}%` : "—";
+        const categoryValue = addCategoryOption(category);
+        const row = document.createElement("tr");
+        row.className = "pricebook-row";
+        row.dataset.category = categoryValue;
+        row.dataset.search = `${name} ${sku} ${category}`.toLowerCase();
+
+        [
+          { value: String(pricebookTable.tBodies[0].rows.length + 1), className: "col-center pb-sn" },
+          { value: name, className: "pb-item-name" },
+          { value: sku, className: "pb-sku" },
+          { value: category, className: "pb-category" },
+          { value: unit, className: "pb-unit" },
+          { value: `₦${cost.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, className: "col-right pb-cost cost-col" },
+          { value: `₦${price.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, className: "col-right pb-price" },
+          { value: margin, className: "col-right pb-margin" },
+          { value: new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date()), className: "pb-updated" }
+        ].forEach((cellData) => {
+          const cell = document.createElement("td");
+          cell.className = cellData.className;
+          cell.textContent = cellData.value;
+          row.appendChild(cell);
+        });
+
+        document.getElementById("pricebook-tbody").appendChild(row);
+        addItemForm.reset();
+        document.getElementById("new-item-category").value = "Building Materials";
+        document.getElementById("new-item-cost").value = "0.00";
+        document.getElementById("new-item-price").value = "0.00";
+        document.getElementById("new-item-margin").textContent = "—";
+        closeItemModal();
+        filterPricebook();
+      });
+
+      if (hideCostsCheckbox) {
+        hideCostsCheckbox.addEventListener("change", syncPurchaseCosts);
+        syncPurchaseCosts();
+      }
+      if (searchInput) {
+        searchInput.addEventListener("input", filterPricebook);
+      }
+      if (categorySelect) {
+        categorySelect.addEventListener("change", filterPricebook);
+      }
+    </script>
+</body>
+</html>

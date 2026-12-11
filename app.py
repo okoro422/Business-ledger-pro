@@ -1,0 +1,343 @@
+from datetime import datetime
+from flask import Flask, render_template, request
+
+app = Flask(__name__)
+
+
+@app.route("/")
+@app.route("/dashboard")
+def home():
+    todays_date = datetime.now().strftime("%A, %d %B %Y")
+
+    daily_sales = [
+        95000,
+        120000,
+        110000,
+        145000,
+        160000,
+        130000,
+        175000,
+        155000,
+        190000,
+        140000,
+        210000,
+        185000,
+        205000,
+        225000,
+    ]
+    trend_labels = ["24", "25", "26", "27", "28", "29", "30", "01", "02", "03", "04", "05", "06", "07"]
+
+    max_sale = max(daily_sales)
+    count = len(daily_sales)
+    chart_width = 420
+    baseline_y = 122
+    max_bar_height = 102
+    min_bar_height = 10
+
+    slot_width = chart_width / count
+    gap = 6
+    bar_width = max(6.0, slot_width - gap)
+
+    trend_bars = []
+    for i, amount in enumerate(daily_sales):
+        if max_sale == 0:
+            bar_h = min_bar_height
+        else:
+            bar_h = max(min_bar_height, (amount / max_sale) * max_bar_height)
+        x = i * slot_width + (gap / 2)
+        y = baseline_y - bar_h
+        trend_bars.append({
+            "x": round(x, 1),
+            "y": round(y, 1),
+            "width": round(bar_width, 1),
+            "height": round(bar_h, 1),
+        })
+
+    recent_activities = [
+        {
+            "date": "09 Dec 2026",
+            "entry": "Receipt #RCT-1048 · Counter 1",
+            "account": "Cash Drawer",
+            "entry_type": "Receipt",
+            "amount": "₦145,000.00",
+            "status": "paid",
+        },
+        {
+            "date": "09 Dec 2026",
+            "entry": "Musa Abdullahi · Ref #CR-309",
+            "account": "Bank Transfer",
+            "entry_type": "Credit Payment",
+            "amount": "₦250,000.00",
+            "status": "paid",
+        },
+        {
+            "date": "09 Dec 2026",
+            "entry": "Receipt #RCT-1047 · Amina Garba",
+            "account": "Credit Ledger",
+            "entry_type": "Credit Sale",
+            "amount": "₦380,000.00",
+            "status": "credit",
+        },
+        {
+            "date": "07 Dec 2026",
+            "entry": "Bello Traders · Due 2 days ago",
+            "account": "Account Office",
+            "entry_type": "Overdue",
+            "amount": "₦520,000.00",
+            "status": "overdue",
+        },
+    ]
+
+    return render_template(
+        "index.html",
+        date=todays_date,
+        active_route=request.path,
+        total_receipts="2,257,952.50",
+        receipts_count=3,
+        total_credit_payments="7,535,600.00",
+        debtors_count="7",
+        overdue_credit="1,320,000.00",
+        total_items=18,
+        categories_count="8",
+        daily_sales_change="12",
+        daily_credit_change="4",
+        daily_catalog_change="2",
+        cash_received="297,952.00",
+        on_credit="1,960,000.00",
+        peak_sale=f"{max_sale:,}.00",
+        trend_bars=trend_bars,
+        trend_labels=trend_labels,
+        debtors=[
+            {"name": "Alhaji Musa Bukar Stores", "amount": "2,240,000.00", "status": "Overdue", "type": "overdue"},
+            {"name": "Lawan Civil Works Ltd", "amount": "1,550,000.00", "status": "Current", "type": "current"},
+            {"name": "Bama Foods & Provisions", "amount": "1,048,600.00", "status": "Due Soon", "type": "soon"},
+            {"name": "Zainab Kachalla Enterprises", "amount": "848,000.00", "status": "Due Soon", "type": "soon"},
+            {"name": "Gombe Road Hardware Ltd", "amount": "809,000.00", "status": "Current", "type": "current"},
+        ],
+        recent_activities=recent_activities,
+    )
+
+
+@app.route("/pricebook")
+def pricebook():
+    todays_date = datetime.now().strftime("%A, %d %B %Y")
+
+    pricebook_items = [
+        {
+            "name": "Dangote Cement (50kg)",
+            "sku": "ITM-001",
+            "category": "Building Materials",
+            "unit": "Bag",
+            "cost_raw": 7850,
+            "purchase_cost": "₦7,850.00",
+            "price_raw": 8900,
+            "selling_price": "₦8,900.00",
+            "margin": "13.4%",
+            "updated_at": "08 Dec 2026",
+        },
+        {
+            "name": "Parboiled Rice (50kg)",
+            "sku": "ITM-002",
+            "category": "Grains & Provisions",
+            "unit": "Bag",
+            "cost_raw": 66000,
+            "purchase_cost": "₦66,000.00",
+            "price_raw": 74500,
+            "selling_price": "₦74,500.00",
+            "margin": "12.9%",
+            "updated_at": "09 Dec 2026",
+        },
+        {
+            "name": "Vegetable Cooking Oil (25L)",
+            "sku": "ITM-003",
+            "category": "Oils & Condiments",
+            "unit": "Jerrycan",
+            "cost_raw": 40500,
+            "purchase_cost": "₦40,500.00",
+            "price_raw": 46000,
+            "selling_price": "₦46,000.00",
+            "margin": "13.6%",
+            "updated_at": "07 Dec 2026",
+        },
+        {
+            "name": "PVC Conduit Pipe (20mm)",
+            "sku": "ITM-004",
+            "category": "Electrical & Plumbing",
+            "unit": "Length",
+            "cost_raw": 1050,
+            "purchase_cost": "₦1,050.00",
+            "price_raw": 1350,
+            "selling_price": "₦1,350.00",
+            "margin": "28.6%",
+            "updated_at": "06 Dec 2026",
+        },
+    ]
+
+    return render_template(
+        "pricebook.html",
+        date=todays_date,
+        active_route=request.path,
+        pricebook_items=pricebook_items,
+        total_items=len(pricebook_items),
+        categories_count="4",
+    )
+
+
+@app.route("/credit")
+def credit_book():
+    accounts = [
+        {
+            "customer": "Alhaji Musa Bukar Stores",
+            "company": "Musa Bukar Stores, Monday Market",
+            "phone": "0803 412 7788",
+            "taken": 2940000,
+            "paid": 700000,
+            "balance": 2240000,
+            "due_date": "01 Dec 2026",
+            "due_label": "6 days overdue",
+            "status": "overdue",
+            "status_label": "Overdue",
+        },
+        {
+            "customer": "Hajiya Aisha Modu",
+            "company": "Aisha Modu Provisions",
+            "phone": "0807 250 1183",
+            "taken": 738000,
+            "paid": 0,
+            "balance": 738000,
+            "due_date": "23 Nov 2026",
+            "due_label": "14 days overdue",
+            "status": "overdue",
+            "status_label": "Overdue",
+        },
+        {
+            "customer": "Mairi Electrical Supplies",
+            "company": "Mairi Electrical Supplies, Customs",
+            "phone": "0815 338 6640",
+            "taken": 602000,
+            "paid": 300000,
+            "balance": 302000,
+            "due_date": "06 Dec 2026",
+            "due_label": "1 day overdue",
+            "status": "overdue",
+            "status_label": "Overdue",
+        },
+        {
+            "customer": "Bama Foods & Provisions",
+            "company": "Bama Foods & Provisions",
+            "phone": "0809 774 3302",
+            "taken": 1048600,
+            "paid": 0,
+            "balance": 1048600,
+            "due_date": "12 Dec 2026",
+            "due_label": "in 5 days",
+            "status": "soon",
+            "status_label": "Due Soon",
+        },
+        {
+            "customer": "Zainab Kachalla Enterprises",
+            "company": "Kachalla Enterprises, Gwange",
+            "phone": "0806 120 4491",
+            "taken": 1128000,
+            "paid": 280000,
+            "balance": 848000,
+            "due_date": "12 Dec 2026",
+            "due_label": "in 5 days",
+            "status": "soon",
+            "status_label": "Due Soon",
+        },
+        {
+            "customer": "Lawan Civil Works Ltd",
+            "company": "Engr. Ibrahim Lawan, Civil Works",
+            "phone": "0802 566 9017",
+            "taken": 2200000,
+            "paid": 650000,
+            "balance": 1550000,
+            "due_date": "16 Dec 2026",
+            "due_label": "in 9 days",
+            "status": "current",
+            "status_label": "Current",
+        },
+        {
+            "customer": "Gombe Road Hardware Ltd",
+            "company": "Gombe Road Hardware Ltd",
+            "phone": "0812 903 5521",
+            "taken": 1818000,
+            "paid": 1009000,
+            "balance": 809000,
+            "due_date": "20 Dec 2026",
+            "due_label": "in 13 days",
+            "status": "current",
+            "status_label": "Current",
+        },
+    ]
+
+    return render_template(
+        "credit.html",
+        date=datetime.now().strftime("%A, %d %B %Y"),
+        active_route=request.path,
+        accounts=accounts,
+        total_outstanding=f"{sum(account['balance'] for account in accounts):,.2f}",
+        overdue_total=f"{sum(account['balance'] for account in accounts if account['status'] == 'overdue'):,.2f}",
+        due_soon_total=f"{sum(account['balance'] for account in accounts if account['status'] == 'soon'):,.2f}",
+        current_total=f"{sum(account['balance'] for account in accounts if account['status'] == 'current'):,.2f}",
+        overdue_count=sum(1 for account in accounts if account["status"] == "overdue"),
+        due_soon_count=sum(1 for account in accounts if account["status"] == "soon"),
+        current_count=sum(1 for account in accounts if account["status"] == "current"),
+    )
+
+
+@app.route("/sales-archives")
+def sales_archives():
+    receipts = [
+        {"number": "RCT-2416", "date": "07 Dec 2026", "customer": "Alhaji Musa Bukar Stores", "items": 2, "mode": "Credit / On Account", "total": 1960000, "paid": 0, "owing": 1960000, "status": "credit", "status_label": "Credit"},
+        {"number": "RCT-2415", "date": "07 Dec 2026", "customer": "Mairi Electrical Supplies", "items": 2, "mode": "Bank Transfer", "total": 189952.5, "paid": 189952.5, "owing": 0, "status": "paid", "status_label": "Paid"},
+        {"number": "RCT-2414", "date": "07 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 108000, "paid": 108000, "owing": 0, "status": "paid", "status_label": "Paid"},
+        {"number": "RCT-2413", "date": "06 Dec 2026", "customer": "Gombe Road Hardware Ltd", "items": 2, "mode": "Credit / On Account", "total": 1818000, "paid": 1009000, "owing": 809000, "status": "part-paid", "status_label": "Part-paid"},
+        {"number": "RCT-2412", "date": "06 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "POS", "total": 78200, "paid": 78200, "owing": 0, "status": "paid", "status_label": "Paid"},
+        {"number": "RCT-2411", "date": "05 Dec 2026", "customer": "Bama Foods & Provisions", "items": 3, "mode": "Credit / On Account", "total": 1048600, "paid": 0, "owing": 1048600, "status": "credit", "status_label": "Credit"},
+        {"number": "RCT-2410", "date": "04 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 123000, "paid": 123000, "owing": 0, "status": "paid", "status_label": "Paid"},
+        {"number": "RCT-2409", "date": "02 Dec 2026", "customer": "Zainab Kachalla Enterprises", "items": 2, "mode": "Credit / On Account", "total": 1128000, "paid": 280000, "owing": 848000, "status": "part-paid", "status_label": "Part-paid"},
+        {"number": "RCT-2408", "date": "01 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 73600, "paid": 73600, "owing": 0, "status": "paid", "status_label": "Paid"},
+        {"number": "RCT-2407", "date": "29 Nov 2026", "customer": "Gombe Road Hardware Ltd", "items": 1, "mode": "Bank Transfer", "total": 253700, "paid": 253700, "owing": 0, "status": "paid", "status_label": "Paid"},
+        {"number": "RCT-2406", "date": "28 Nov 2026", "customer": "Zainab Kachalla Enterprises", "items": 1, "mode": "POS", "total": 21600, "paid": 21600, "owing": 0, "status": "paid", "status_label": "Paid"},
+        {"number": "RCT-2405", "date": "25 Nov 2026", "customer": "Lawan Civil Works Ltd", "items": 3, "mode": "Credit / On Account", "total": 2200000, "paid": 650000, "owing": 1550000, "status": "part-paid", "status_label": "Part-paid"},
+        {"number": "RCT-2404", "date": "22 Nov 2026", "customer": "Mairi Electrical Supplies", "items": 1, "mode": "Credit / On Account", "total": 602000, "paid": 300000, "owing": 302000, "status": "overdue", "status_label": "Overdue"},
+        {"number": "RCT-2403", "date": "17 Nov 2026", "customer": "Alhaji Musa Bukar Stores", "items": 1, "mode": "Credit / On Account", "total": 980000, "paid": 700000, "owing": 280000, "status": "overdue", "status_label": "Overdue"},
+        {"number": "RCT-2402", "date": "09 Nov 2026", "customer": "Hajiya Aisha Modu", "items": 2, "mode": "Credit / On Account", "total": 738000, "paid": 0, "owing": 738000, "status": "overdue", "status_label": "Overdue"},
+        {"number": "RCT-2401", "date": "07 Nov 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 46800, "paid": 46800, "owing": 0, "status": "paid", "status_label": "Paid"},
+    ]
+
+    for receipt in receipts:
+        for key in ("total", "paid", "owing"):
+            amount = receipt[key]
+            receipt[f"{key}_display"] = f"{amount:,.2f}" if amount % 1 else f"{amount:,.0f}"
+
+    return render_template(
+        "sales_archives.html",
+        date=datetime.now().strftime("%A, %d %B %Y"),
+        active_route=request.path,
+        receipts=receipts,
+        receipt_count=len(receipts),
+        paid_count=sum(1 for receipt in receipts if receipt["status"] == "paid"),
+        unpaid_count=sum(1 for receipt in receipts if receipt["owing"] > 0),
+        overdue_count=sum(1 for receipt in receipts if receipt["status"] == "overdue"),
+        total_sales=f"{sum(receipt['total'] for receipt in receipts):,.2f}",
+    )
+
+
+@app.route("/receipt")
+def write_receipt():
+    now = datetime.now()
+    return render_template(
+        "receipt.html",
+        date=now.strftime("%A, %d %B %Y"),
+        active_route=request.path,
+        receipt_no="RCT-2417",
+        iso_date=now.date().isoformat(),
+        display_date=now.strftime("%d %b %Y"),
+    )
+
+
+if __name__ == "__main__":
+    app.run(debug=True)

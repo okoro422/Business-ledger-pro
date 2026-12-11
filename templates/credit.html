@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Credit &amp; Debtors Book | Bizledger Pro</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <p class="brand-title">Bizledger pro</p>
+                <p class="brand-sub">OPERATIONS AND ACCOUNTS</p>
+            </div>
+            <p class="module">ledger modules</p>
+            <ul class="sidebar-list">
+                <li class="sidebar-item"><a href="/dashboard" class="sidebar-link {% if active_route == '/dashboard' or active_route == '/' %}active{% endif %}">Executive Dashboard</a></li>
+                <li class="sidebar-item"><a href="/pricebook" class="sidebar-link {% if active_route == '/pricebook' %}active{% endif %}">Price book</a></li>
+                <li class="sidebar-item"><a href="/receipt" class="sidebar-link {% if active_route == '/receipt' %}active{% endif %}">Write Receipt</a></li>
+                <li class="sidebar-item"><a href="/credit" class="sidebar-link active" aria-current="page"><span>Credit &amp; Debtors book</span><span class="nav-badge">{{ accounts | length }}</span></a></li>
+                <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link {% if active_route == '/sales-archives' %}active{% endif %}"><span>Sales &amp; Receipt Archives</span><span class="nav-badge">16</span></a></li>
+            </ul>
+            <div class="aside-bottom">
+                <p class="company-name">AO</p>
+                <div class="rank-container"><h4>Account Office</h4><p class="place">Kano, Nigeria</p></div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <nav class="topbar">
+                <header class="page-header">
+                    <div class="project-name">
+                        <h2>Credit &amp; Debtors Book</h2>
+                        <p>Customer credit ledger and repayments</p>
+                    </div>
+                    <span id="today-date">{{ date }}</span>
+                </header>
+            </nav>
+
+            <section class="ledger-page-section" aria-label="Credit and debtor accounts">
+                <div class="credit-summary-grid">
+                    <article class="credit-summary-card">
+                        <h3>Total Outstanding</h3>
+                        <p class="credit-summary-amount">₦{{ total_outstanding }}</p>
+                        <span>{{ accounts | length }} debtors</span>
+                    </article>
+                    <article class="credit-summary-card credit-summary-card--overdue">
+                        <h3>Overdue</h3>
+                        <p class="credit-summary-amount">₦{{ overdue_total }}</p>
+                        <span>{{ overdue_count }} accounts</span>
+                    </article>
+                    <article class="credit-summary-card credit-summary-card--soon">
+                        <h3>Due Within 7 Days</h3>
+                        <p class="credit-summary-amount">₦{{ due_soon_total }}</p>
+                        <span>{{ due_soon_count }} accounts</span>
+                    </article>
+                    <article class="credit-summary-card credit-summary-card--current">
+                        <h3>Current</h3>
+                        <p class="credit-summary-amount">₦{{ current_total }}</p>
+                        <span>{{ current_count }} accounts</span>
+                    </article>
+                </div>
+
+                <div class="ledger-filter-bar">
+                    <label class="ledger-search">
+                        <span class="sr-only">Search customers</span>
+                        <input type="search" id="credit-search" class="search-input" placeholder="Search customer, company or phone">
+                    </label>
+                    <div class="ledger-filter-pills" role="group" aria-label="Filter credit accounts">
+                        <button type="button" class="filter-pill is-active" data-credit-filter="all">All outstanding <span>{{ accounts | length }}</span></button>
+                        <button type="button" class="filter-pill" data-credit-filter="overdue">Overdue <span>{{ overdue_count }}</span></button>
+                        <button type="button" class="filter-pill" data-credit-filter="soon">Due Soon <span>{{ due_soon_count }}</span></button>
+                        <button type="button" class="filter-pill" data-credit-filter="current">Current <span>{{ current_count }}</span></button>
+                        <button type="button" class="filter-pill" data-credit-filter="settled">Settled <span>0</span></button>
+                    </div>
+                    <span class="ledger-result-count" id="credit-result-count">{{ accounts | length }} accounts</span>
+                </div>
+
+                <div class="ledger-data-card">
+                    <div class="ledger-table-scroll">
+                        <table class="ledger-data-table credit-data-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Customer Name</th>
+                                    <th scope="col">Company / Phone</th>
+                                    <th scope="col" class="number-cell">Total Credit Taken (₦)</th>
+                                    <th scope="col" class="number-cell">Total Paid (₦)</th>
+                                    <th scope="col" class="number-cell">Outstanding Balance (₦)</th>
+                                    <th scope="col">Due Date</th>
+                                    <th scope="col">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="credit-account-rows">
+                                {% for account in accounts %}
+                                <tr class="credit-account-row" data-status="{{ account.status }}" data-search="{{ (account.customer ~ ' ' ~ account.company ~ ' ' ~ account.phone) | lower }}">
+                                    <td class="credit-customer-name">{{ account.customer }}</td>
+                                    <td><span class="credit-company-name">{{ account.company }}</span><span class="credit-phone">{{ account.phone }}</span></td>
+                                    <td class="number-cell">{{ "{:,.0f}".format(account.taken) }}</td>
+                                    <td class="number-cell paid-cell">{{ "{:,.0f}".format(account.paid) }}</td>
+                                    <td class="number-cell balance-cell balance-cell--{{ account.status }}">{{ "{:,.0f}".format(account.balance) }}</td>
+                                    <td><span class="credit-due-date">{{ account.due_date }}</span><span class="credit-due-label credit-due-label--{{ account.status }}">{{ account.due_label }}</span></td>
+                                    <td><span class="ledger-status ledger-status--{{ account.status }}">{{ account.status_label }}</span></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="ledger-empty-state" id="credit-empty-state" hidden>No accounts match your search.</p>
+                </div>
+            </section>
+        </main>
+    </div>
+    <script>
+      const creditSearch = document.getElementById("credit-search");
+      const creditRows = Array.from(document.querySelectorAll(".credit-account-row"));
+      const creditFilters = Array.from(document.querySelectorAll("[data-credit-filter]"));
+      const creditCount = document.getElementById("credit-result-count");
+      let activeCreditFilter = "all";
+
+      function filterCreditAccounts() {
+        const query = creditSearch.value.trim().toLowerCase();
+        let visibleCount = 0;
+        creditRows.forEach((row) => {
+          const matchesQuery = row.dataset.search.includes(query);
+          const matchesStatus = activeCreditFilter === "all" || row.dataset.status === activeCreditFilter;
+          row.hidden = !(matchesQuery && matchesStatus);
+          if (!row.hidden) visibleCount += 1;
+        });
+        creditCount.textContent = `${visibleCount} ${visibleCount === 1 ? "account" : "accounts"}`;
+        document.getElementById("credit-empty-state").hidden = visibleCount > 0;
+      }
+
+      creditSearch.addEventListener("input", filterCreditAccounts);
+      creditFilters.forEach((button) => {
+        button.addEventListener("click", () => {
+          activeCreditFilter = button.dataset.creditFilter;
+          creditFilters.forEach((filter) => filter.classList.toggle("is-active", filter === button));
+          filterCreditAccounts();
+        });
+      });
+    </script>
+</body>
+</html>
