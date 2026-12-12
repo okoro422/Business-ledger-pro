@@ -8,7 +8,7 @@
 </head>
 <body>
     <div class="app-shell">
-        <aside class="sidebar">
+        <aside class="sidebar" id="primary-sidebar" aria-label="Primary navigation">
             <div class="sidebar-header">
             <p class="brand-title">Bizledger pro</p>
             <p class="brand-sub">OPERATIONS AND ACCOUNTS </p>
@@ -43,10 +43,14 @@
                 </div>
              </div>
         </aside>
+        <button type="button" class="sidebar-backdrop" aria-label="Close navigation" tabindex="-1"></button>
 
        <main class="main-content">
             <nav class="topbar">
                 <header class="page-header">
+                    <button type="button" class="mobile-menu-toggle" aria-label="Open navigation" aria-controls="primary-sidebar" aria-expanded="false">
+                        <span></span><span></span><span></span>
+                    </button>
                     <div class="project-name">
                         <h2>Executive Dashboard</h2>
                         <p>Business overview and ledger activity</p>
@@ -56,9 +60,9 @@
             </nav>
 
             <div class="action-buttons">
-                <button type="button" class="btn btn-primary">Write New Receipt</button>
-                <button type="button" class="btn btn-secondary">Record Credit Payment</button>
-                <button type="button" class="btn btn-secondary">Add Item Price</button>
+                <a href="/receipt" class="btn btn-primary">Write New Receipt</a>
+                <a href="/credit" class="btn btn-secondary">Record Credit Payment</a>
+                <a href="/pricebook" class="btn btn-secondary">Add Item Price</a>
             </div>
 
            <!-- review cards -->
@@ -174,11 +178,11 @@
                             <tbody>
                                 {% for item in recent_activities %}
                                 <tr>
-                                    <td class="activity-date">{{ item.date }}</td>
-                                    <td class="activity-title">{{ item.entry }}</td>
-                                    <td class="activity-account">{{ item.account }}</td>
-                                    <td class="activity-amount">{{ item.amount }}</td>
-                                    <td>
+                                    <td class="activity-date" data-label="Date">{{ item.date }}</td>
+                                    <td class="activity-title" data-label="Entry">{{ item.entry }}</td>
+                                    <td class="activity-account" data-label="Account">{{ item.account }}</td>
+                                    <td class="activity-amount" data-label="Amount">{{ item.amount }}</td>
+                                    <td data-label="Type">
                                         <span class="activity-badge activity-badge--{{ item.status }}">{{ item.entry_type }}</span>
                                     </td>
                                 </tr>
@@ -190,5 +194,6 @@
             </section>
       </main>
     </div>
+    <script src="/static/navigation.js"></script>
 </body>
 </html>

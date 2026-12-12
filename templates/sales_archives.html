@@ -8,7 +8,7 @@
 </head>
 <body>
     <div class="app-shell">
-        <aside class="sidebar">
+        <aside class="sidebar" id="primary-sidebar" aria-label="Primary navigation">
             <div class="sidebar-header">
                 <p class="brand-title">Bizledger pro</p>
                 <p class="brand-sub">OPERATIONS AND ACCOUNTS</p>
@@ -26,10 +26,14 @@
                 <div class="rank-container"><h4>Account Office</h4><p class="place">Kano, Nigeria</p></div>
             </div>
         </aside>
+        <button type="button" class="sidebar-backdrop" aria-label="Close navigation" tabindex="-1"></button>
 
         <main class="main-content">
             <nav class="topbar">
                 <header class="page-header">
+                    <button type="button" class="mobile-menu-toggle" aria-label="Open navigation" aria-controls="primary-sidebar" aria-expanded="false">
+                        <span></span><span></span><span></span>
+                    </button>
                     <div class="project-name">
                         <h2>Sales &amp; Receipt Archive</h2>
                         <p>Every receipt, searchable</p>
@@ -147,5 +151,6 @@
         window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
       });
     </script>
+    <script src="/static/navigation.js"></script>
 </body>
 </html>
