@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OMAK Price Book</title>
+    <title>OMAK Cosmetics Price Book</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -51,7 +51,7 @@
                     </button>
                     <div class="project-name">
                         <h2>Price Book</h2>
-                        <p>Standard catalog items and unit selling prices</p>
+                        <p>Cosmetics products and unit selling prices</p>
                     </div>
                     <span id="today-date">{{ date }}</span>
                 </header>
@@ -60,15 +60,17 @@
             <div class="main-subtop">
                 <div class="main-suptop-left">
                     <div class="search-bar">
-                        <input type="text" placeholder="Search item, SKU or category" class="search-input">
+                        <input type="search" placeholder="Search product, SKU or category" class="search-input" aria-label="Search products">
                     </div>
                     <div class="field-group">
                         <select id="category" name="category" class="select-field">
                             <option value="">All</option>
-                            <option value="building materials">Building Materials</option>
-                            <option value="grains & provisions">Grains &amp; Provisions</option>
-                            <option value="oils & condiments">Oils &amp; Condiments</option>
-                            <option value="electrical & plumbing">Electrical &amp; Plumbing</option>
+                            <option value="skin care">Skin Care</option>
+                            <option value="makeup">Makeup</option>
+                            <option value="hair care">Hair Care</option>
+                            <option value="body care">Body Care</option>
+                            <option value="fragrance">Fragrance</option>
+                            <option value="nails &amp; accessories">Nails &amp; Accessories</option>
                         </select>
                     </div>
                 </div>
@@ -82,15 +84,15 @@
                         <span class="toggle-pill__text">Hide purchase costs</span>
                     </label>
 
-                    <button type="button" class="btn btn-primary" id="open-add-item">Add Item</button>
+                    <button type="button" class="btn btn-primary" id="open-add-item">Add Product</button>
                 </div>
             </div>
 
             <section class="pricebook-section" aria-label="Price book catalog">
                 <article class="panel-card">
                     <div class="panel-head">
-                        <h3>CATALOG PRICE BOOK</h3>
-                        <span class="panel-badge" id="pricebook-count">{{ total_items }} items</span>
+                        <h3>COSMETICS PRICE BOOK</h3>
+                        <span class="panel-badge" id="pricebook-count">{{ total_items }} products</span>
                     </div>
 
                     <div class="pricebook-table-shell">
@@ -98,7 +100,7 @@
                             <thead>
                                 <tr>
                                     <th class="col-center">S/N</th>
-                                    <th>Item Name</th>
+                                    <th>Product Name</th>
                                     <th>SKU / Code</th>
                                     <th>Category</th>
                                     <th>Unit</th>
@@ -133,14 +135,14 @@
     <div class="item-modal-layer" id="item-modal-layer" hidden>
         <section class="item-modal" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
             <header class="item-modal__header">
-                <h2 id="item-modal-title">Add Item to Price Book</h2>
+                <h2 id="item-modal-title">Add Product to Price Book</h2>
                 <button type="button" class="item-modal__dismiss" id="dismiss-item-modal" aria-label="Close dialog">×</button>
             </header>
             <form id="add-item-form">
                 <div class="item-modal__body">
                     <div class="item-modal-field item-modal-field--full">
-                        <label for="new-item-name">Item Name</label>
-                        <input type="text" id="new-item-name" class="search-input" placeholder="e.g. Portland Cement 50kg" required>
+                        <label for="new-item-name">Product Name</label>
+                        <input type="text" id="new-item-name" class="search-input" placeholder="e.g. Vitamin C Face Serum 30ml" required>
                     </div>
                     <div class="item-modal-field">
                         <label for="new-item-sku">SKU / Code</label>
@@ -148,19 +150,25 @@
                     </div>
                     <div class="item-modal-field">
                         <label for="new-item-category">Category</label>
-                        <input type="text" id="new-item-category" class="search-input" value="Building Materials" required>
+                        <select id="new-item-category" class="select-field" required>
+                            <option>Skin Care</option>
+                            <option>Makeup</option>
+                            <option>Hair Care</option>
+                            <option>Body Care</option>
+                            <option>Fragrance</option>
+                            <option>Nails &amp; Accessories</option>
+                        </select>
                     </div>
                     <div class="item-modal-field">
                         <label for="new-item-unit">Unit</label>
                         <select id="new-item-unit" class="select-field">
-                            <option>Pcs</option>
-                            <option>Bag</option>
-                            <option>Kg</option>
-                            <option>Litre</option>
-                            <option>Meter</option>
-                            <option>Length</option>
-                            <option>Carton</option>
-                            <option>Jerrycan</option>
+                            <option>Bottle</option>
+                            <option>Jar</option>
+                            <option>Tube</option>
+                            <option>Piece</option>
+                            <option>Set</option>
+                            <option>Pack</option>
+                            <option>Box</option>
                         </select>
                     </div>
                     <div class="item-modal-field item-modal-field--spacer" aria-hidden="true"></div>
@@ -179,7 +187,7 @@
                 </div>
                 <footer class="item-modal__footer">
                     <button type="button" class="btn btn-secondary" id="cancel-add-item">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Add Item</button>
+                    <button type="submit" class="btn btn-primary">Add Product</button>
                 </footer>
             </form>
         </section>
@@ -219,7 +227,7 @@
         });
 
         if (countBadge) {
-          countBadge.textContent = `${visibleCount} ${visibleCount === 1 ? "item" : "items"}`;
+          countBadge.textContent = `${visibleCount} ${visibleCount === 1 ? "product" : "products"}`;
         }
       }
 
@@ -314,7 +322,7 @@
 
         document.getElementById("pricebook-tbody").appendChild(row);
         addItemForm.reset();
-        document.getElementById("new-item-category").value = "Building Materials";
+        document.getElementById("new-item-category").value = "Skin Care";
         document.getElementById("new-item-cost").value = "0.00";
         document.getElementById("new-item-price").value = "0.00";
         document.getElementById("new-item-margin").textContent = "—";

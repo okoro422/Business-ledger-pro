@@ -910,7 +910,8 @@ html::-webkit-scrollbar {
   display: inline-flex;
   align-items: center;
   height: 40px;
-  min-width: 220px;
+  min-width: 0;
+  max-width: 100%;
   justify-content: flex-end;
   padding: 0 var(--space-4);
   background-color: var(--bg-surface);
@@ -951,7 +952,10 @@ html::-webkit-scrollbar {
 }
 
 .main-subtop-right .toggle-pill__text {
-  white-space: nowrap;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
 .main-subtop-right .toggle-pill__input:checked + .toggle-pill__track {
@@ -966,8 +970,8 @@ html::-webkit-scrollbar {
   height: 40px;
   min-width: 104px;
   padding: 0 var(--space-4);
-  background-color: var(--navy);
-  border-color: var(--navy);
+  background-color: var(--primary-hover);
+  border-color: var(--primary-hover);
   border-radius: var(--radius-md);
   font-weight: 600;
   display: inline-flex;
@@ -976,8 +980,8 @@ html::-webkit-scrollbar {
 }
 
 .main-subtop-right .btn-primary:hover {
-  background-color: var(--primary-hover);
-  border-color: var(--primary-hover);
+  background-color: var(--primary);
+  border-color: var(--primary);
 }
 .pricebook-section {
   padding: 0 var(--space-6) var(--space-8);
@@ -987,13 +991,14 @@ html::-webkit-scrollbar {
   margin-top: var(--space-4);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  overflow-x: hidden;
+  overflow-x: auto;
   background-color: var(--bg-surface);
 }
 
 .pricebook-grid {
   width: 100%;
-  table-layout: fixed;
+  min-width: 920px;
+  table-layout: auto;
   border-collapse: collapse;
   text-align: left;
   font-size: var(--fs-xs);
@@ -1771,8 +1776,7 @@ body.receipt-drawer-open {
   }
 
   .pricebook-grid {
-    table-layout: auto;
-    min-width: 680px;
+    min-width: 920px;
   }
 
   .pricebook-grid th,
@@ -2641,6 +2645,8 @@ body.item-modal-open {
     min-width: 0;
     justify-content: flex-start;
     padding: 0 var(--space-2);
+    height: auto;
+    min-height: 40px;
   }
 
   .main-subtop-right .btn-primary {

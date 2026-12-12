@@ -1,8 +1,11 @@
 from datetime import datetime
 from flask import Flask, render_template, request
+import os 
+from flask_sqlalchemy import SQLAlchemy
 
 app = Flask(__name__)
-
+basedir = os.path.abspath(os.path.dirname(__file__))
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(basedir, "bizledger.db")
 
 @app.route("/")
 @app.route("/dashboard")
@@ -56,7 +59,7 @@ def home():
     recent_activities = [
         {
             "date": "09 Dec 2026",
-            "entry": "Receipt #RCT-1048 · Counter 1",
+            "entry": "Receipt #RCT-1048 · Walk-in Customer",
             "account": "Cash Drawer",
             "entry_type": "Receipt",
             "amount": "₦145,000.00",
@@ -64,7 +67,7 @@ def home():
         },
         {
             "date": "09 Dec 2026",
-            "entry": "Musa Abdullahi · Ref #CR-309",
+            "entry": "Musa Beauty Store · Ref #CR-309",
             "account": "Bank Transfer",
             "entry_type": "Credit Payment",
             "amount": "₦250,000.00",
@@ -80,7 +83,7 @@ def home():
         },
         {
             "date": "07 Dec 2026",
-            "entry": "Bello Traders · Due 2 days ago",
+            "entry": "Bama Beauty Lounge · Due 2 days ago",
             "account": "Account Office",
             "entry_type": "Overdue",
             "amount": "₦520,000.00",
@@ -97,8 +100,8 @@ def home():
         total_credit_payments="7,535,600.00",
         debtors_count="7",
         overdue_credit="1,320,000.00",
-        total_items=18,
-        categories_count="8",
+        total_items=6,
+        categories_count="6",
         daily_sales_change="12",
         daily_credit_change="4",
         daily_catalog_change="2",
@@ -108,11 +111,11 @@ def home():
         trend_bars=trend_bars,
         trend_labels=trend_labels,
         debtors=[
-            {"name": "Alhaji Musa Bukar Stores", "amount": "2,240,000.00", "status": "Overdue", "type": "overdue"},
-            {"name": "Lawan Civil Works Ltd", "amount": "1,550,000.00", "status": "Current", "type": "current"},
-            {"name": "Bama Foods & Provisions", "amount": "1,048,600.00", "status": "Due Soon", "type": "soon"},
-            {"name": "Zainab Kachalla Enterprises", "amount": "848,000.00", "status": "Due Soon", "type": "soon"},
-            {"name": "Gombe Road Hardware Ltd", "amount": "809,000.00", "status": "Current", "type": "current"},
+            {"name": "Musa Beauty Store", "amount": "2,240,000.00", "status": "Overdue", "type": "overdue"},
+            {"name": "Lawan Beauty Mart", "amount": "1,550,000.00", "status": "Current", "type": "current"},
+            {"name": "Bama Beauty Lounge", "amount": "1,048,600.00", "status": "Due Soon", "type": "soon"},
+            {"name": "Zainab Beauty Studio", "amount": "848,000.00", "status": "Due Soon", "type": "soon"},
+            {"name": "Gombe Glow Cosmetics", "amount": "809,000.00", "status": "Current", "type": "current"},
         ],
         recent_activities=recent_activities,
     )
@@ -124,52 +127,76 @@ def pricebook():
 
     pricebook_items = [
         {
-            "name": "Dangote Cement (50kg)",
-            "sku": "ITM-001",
-            "category": "Building Materials",
-            "unit": "Bag",
-            "cost_raw": 7850,
-            "purchase_cost": "₦7,850.00",
-            "price_raw": 8900,
-            "selling_price": "₦8,900.00",
-            "margin": "13.4%",
+            "name": "Vitamin C Brightening Serum (30ml)",
+            "sku": "COS-001",
+            "category": "Skin Care",
+            "unit": "Bottle",
+            "cost_raw": 7800,
+            "purchase_cost": "₦7,800.00",
+            "price_raw": 10500,
+            "selling_price": "₦10,500.00",
+            "margin": "25.7%",
             "updated_at": "08 Dec 2026",
         },
         {
-            "name": "Parboiled Rice (50kg)",
-            "sku": "ITM-002",
-            "category": "Grains & Provisions",
-            "unit": "Bag",
-            "cost_raw": 66000,
-            "purchase_cost": "₦66,000.00",
-            "price_raw": 74500,
-            "selling_price": "₦74,500.00",
-            "margin": "12.9%",
+            "name": "Velvet Matte Lipstick",
+            "sku": "COS-002",
+            "category": "Makeup",
+            "unit": "Piece",
+            "cost_raw": 3200,
+            "purchase_cost": "₦3,200.00",
+            "price_raw": 5000,
+            "selling_price": "₦5,000.00",
+            "margin": "36.0%",
             "updated_at": "09 Dec 2026",
         },
         {
-            "name": "Vegetable Cooking Oil (25L)",
-            "sku": "ITM-003",
-            "category": "Oils & Condiments",
-            "unit": "Jerrycan",
-            "cost_raw": 40500,
-            "purchase_cost": "₦40,500.00",
-            "price_raw": 46000,
-            "selling_price": "₦46,000.00",
-            "margin": "13.6%",
+            "name": "Hydrating Body Lotion (500ml)",
+            "sku": "COS-003",
+            "category": "Body Care",
+            "unit": "Bottle",
+            "cost_raw": 4200,
+            "purchase_cost": "₦4,200.00",
+            "price_raw": 6000,
+            "selling_price": "₦6,000.00",
+            "margin": "30.0%",
             "updated_at": "07 Dec 2026",
         },
         {
-            "name": "PVC Conduit Pipe (20mm)",
-            "sku": "ITM-004",
-            "category": "Electrical & Plumbing",
-            "unit": "Length",
-            "cost_raw": 1050,
-            "purchase_cost": "₦1,050.00",
-            "price_raw": 1350,
-            "selling_price": "₦1,350.00",
-            "margin": "28.6%",
+            "name": "Eau de Parfum (50ml)",
+            "sku": "COS-004",
+            "category": "Fragrance",
+            "unit": "Bottle",
+            "cost_raw": 12000,
+            "purchase_cost": "₦12,000.00",
+            "price_raw": 16000,
+            "selling_price": "₦16,000.00",
+            "margin": "25.0%",
             "updated_at": "06 Dec 2026",
+        },
+        {
+            "name": "Curl Defining Shampoo (400ml)",
+            "sku": "COS-005",
+            "category": "Hair Care",
+            "unit": "Bottle",
+            "cost_raw": 4800,
+            "purchase_cost": "₦4,800.00",
+            "price_raw": 6500,
+            "selling_price": "₦6,500.00",
+            "margin": "26.2%",
+            "updated_at": "09 Dec 2026",
+        },
+        {
+            "name": "Press-on Nail Set",
+            "sku": "COS-006",
+            "category": "Nails & Accessories",
+            "unit": "Set",
+            "cost_raw": 2500,
+            "purchase_cost": "₦2,500.00",
+            "price_raw": 4000,
+            "selling_price": "₦4,000.00",
+            "margin": "37.5%",
+            "updated_at": "09 Dec 2026",
         },
     ]
 
@@ -179,7 +206,7 @@ def pricebook():
         active_route=request.path,
         pricebook_items=pricebook_items,
         total_items=len(pricebook_items),
-        categories_count="4",
+        categories_count=len({item["category"] for item in pricebook_items}),
     )
 
 
@@ -187,8 +214,8 @@ def pricebook():
 def credit_book():
     accounts = [
         {
-            "customer": "Alhaji Musa Bukar Stores",
-            "company": "Musa Bukar Stores, Monday Market",
+            "customer": "Musa Beauty Store",
+            "company": "Musa Beauty Store, Monday Market",
             "phone": "0803 412 7788",
             "taken": 2940000,
             "paid": 700000,
@@ -199,8 +226,8 @@ def credit_book():
             "status_label": "Overdue",
         },
         {
-            "customer": "Hajiya Aisha Modu",
-            "company": "Aisha Modu Provisions",
+            "customer": "Aisha Glow Cosmetics",
+            "company": "Aisha Glow Cosmetics",
             "phone": "0807 250 1183",
             "taken": 738000,
             "paid": 0,
@@ -211,8 +238,8 @@ def credit_book():
             "status_label": "Overdue",
         },
         {
-            "customer": "Mairi Electrical Supplies",
-            "company": "Mairi Electrical Supplies, Customs",
+            "customer": "Mairi Beauty Supplies",
+            "company": "Mairi Beauty Supplies, Customs",
             "phone": "0815 338 6640",
             "taken": 602000,
             "paid": 300000,
@@ -223,8 +250,8 @@ def credit_book():
             "status_label": "Overdue",
         },
         {
-            "customer": "Bama Foods & Provisions",
-            "company": "Bama Foods & Provisions",
+            "customer": "Bama Beauty Lounge",
+            "company": "Bama Beauty Lounge",
             "phone": "0809 774 3302",
             "taken": 1048600,
             "paid": 0,
@@ -235,8 +262,8 @@ def credit_book():
             "status_label": "Due Soon",
         },
         {
-            "customer": "Zainab Kachalla Enterprises",
-            "company": "Kachalla Enterprises, Gwange",
+            "customer": "Zainab Beauty Studio",
+            "company": "Zainab Beauty Studio, Gwange",
             "phone": "0806 120 4491",
             "taken": 1128000,
             "paid": 280000,
@@ -247,8 +274,8 @@ def credit_book():
             "status_label": "Due Soon",
         },
         {
-            "customer": "Lawan Civil Works Ltd",
-            "company": "Engr. Ibrahim Lawan, Civil Works",
+            "customer": "Lawan Beauty Mart",
+            "company": "Lawan Beauty Mart",
             "phone": "0802 566 9017",
             "taken": 2200000,
             "paid": 650000,
@@ -259,8 +286,8 @@ def credit_book():
             "status_label": "Current",
         },
         {
-            "customer": "Gombe Road Hardware Ltd",
-            "company": "Gombe Road Hardware Ltd",
+            "customer": "Gombe Glow Cosmetics",
+            "company": "Gombe Glow Cosmetics",
             "phone": "0812 903 5521",
             "taken": 1818000,
             "paid": 1009000,
@@ -290,21 +317,21 @@ def credit_book():
 @app.route("/sales-archives")
 def sales_archives():
     receipts = [
-        {"number": "RCT-2416", "date": "07 Dec 2026", "customer": "Alhaji Musa Bukar Stores", "items": 2, "mode": "Credit / On Account", "total": 1960000, "paid": 0, "owing": 1960000, "status": "credit", "status_label": "Credit"},
-        {"number": "RCT-2415", "date": "07 Dec 2026", "customer": "Mairi Electrical Supplies", "items": 2, "mode": "Bank Transfer", "total": 189952.5, "paid": 189952.5, "owing": 0, "status": "paid", "status_label": "Paid"},
+        {"number": "RCT-2416", "date": "07 Dec 2026", "customer": "Musa Beauty Store", "items": 2, "mode": "Credit / On Account", "total": 1960000, "paid": 0, "owing": 1960000, "status": "credit", "status_label": "Credit"},
+        {"number": "RCT-2415", "date": "07 Dec 2026", "customer": "Mairi Beauty Supplies", "items": 2, "mode": "Bank Transfer", "total": 189952.5, "paid": 189952.5, "owing": 0, "status": "paid", "status_label": "Paid"},
         {"number": "RCT-2414", "date": "07 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 108000, "paid": 108000, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2413", "date": "06 Dec 2026", "customer": "Gombe Road Hardware Ltd", "items": 2, "mode": "Credit / On Account", "total": 1818000, "paid": 1009000, "owing": 809000, "status": "part-paid", "status_label": "Part-paid"},
+        {"number": "RCT-2413", "date": "06 Dec 2026", "customer": "Gombe Glow Cosmetics", "items": 2, "mode": "Credit / On Account", "total": 1818000, "paid": 1009000, "owing": 809000, "status": "part-paid", "status_label": "Part-paid"},
         {"number": "RCT-2412", "date": "06 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "POS", "total": 78200, "paid": 78200, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2411", "date": "05 Dec 2026", "customer": "Bama Foods & Provisions", "items": 3, "mode": "Credit / On Account", "total": 1048600, "paid": 0, "owing": 1048600, "status": "credit", "status_label": "Credit"},
+        {"number": "RCT-2411", "date": "05 Dec 2026", "customer": "Bama Beauty Lounge", "items": 3, "mode": "Credit / On Account", "total": 1048600, "paid": 0, "owing": 1048600, "status": "credit", "status_label": "Credit"},
         {"number": "RCT-2410", "date": "04 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 123000, "paid": 123000, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2409", "date": "02 Dec 2026", "customer": "Zainab Kachalla Enterprises", "items": 2, "mode": "Credit / On Account", "total": 1128000, "paid": 280000, "owing": 848000, "status": "part-paid", "status_label": "Part-paid"},
+        {"number": "RCT-2409", "date": "02 Dec 2026", "customer": "Zainab Beauty Studio", "items": 2, "mode": "Credit / On Account", "total": 1128000, "paid": 280000, "owing": 848000, "status": "part-paid", "status_label": "Part-paid"},
         {"number": "RCT-2408", "date": "01 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 73600, "paid": 73600, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2407", "date": "29 Nov 2026", "customer": "Gombe Road Hardware Ltd", "items": 1, "mode": "Bank Transfer", "total": 253700, "paid": 253700, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2406", "date": "28 Nov 2026", "customer": "Zainab Kachalla Enterprises", "items": 1, "mode": "POS", "total": 21600, "paid": 21600, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2405", "date": "25 Nov 2026", "customer": "Lawan Civil Works Ltd", "items": 3, "mode": "Credit / On Account", "total": 2200000, "paid": 650000, "owing": 1550000, "status": "part-paid", "status_label": "Part-paid"},
-        {"number": "RCT-2404", "date": "22 Nov 2026", "customer": "Mairi Electrical Supplies", "items": 1, "mode": "Credit / On Account", "total": 602000, "paid": 300000, "owing": 302000, "status": "overdue", "status_label": "Overdue"},
-        {"number": "RCT-2403", "date": "17 Nov 2026", "customer": "Alhaji Musa Bukar Stores", "items": 1, "mode": "Credit / On Account", "total": 980000, "paid": 700000, "owing": 280000, "status": "overdue", "status_label": "Overdue"},
-        {"number": "RCT-2402", "date": "09 Nov 2026", "customer": "Hajiya Aisha Modu", "items": 2, "mode": "Credit / On Account", "total": 738000, "paid": 0, "owing": 738000, "status": "overdue", "status_label": "Overdue"},
+        {"number": "RCT-2407", "date": "29 Nov 2026", "customer": "Gombe Glow Cosmetics", "items": 1, "mode": "Bank Transfer", "total": 253700, "paid": 253700, "owing": 0, "status": "paid", "status_label": "Paid"},
+        {"number": "RCT-2406", "date": "28 Nov 2026", "customer": "Zainab Beauty Studio", "items": 1, "mode": "POS", "total": 21600, "paid": 21600, "owing": 0, "status": "paid", "status_label": "Paid"},
+        {"number": "RCT-2405", "date": "25 Nov 2026", "customer": "Lawan Beauty Mart", "items": 3, "mode": "Credit / On Account", "total": 2200000, "paid": 650000, "owing": 1550000, "status": "part-paid", "status_label": "Part-paid"},
+        {"number": "RCT-2404", "date": "22 Nov 2026", "customer": "Mairi Beauty Supplies", "items": 1, "mode": "Credit / On Account", "total": 602000, "paid": 300000, "owing": 302000, "status": "overdue", "status_label": "Overdue"},
+        {"number": "RCT-2403", "date": "17 Nov 2026", "customer": "Musa Beauty Store", "items": 1, "mode": "Credit / On Account", "total": 980000, "paid": 700000, "owing": 280000, "status": "overdue", "status_label": "Overdue"},
+        {"number": "RCT-2402", "date": "09 Nov 2026", "customer": "Aisha Glow Cosmetics", "items": 2, "mode": "Credit / On Account", "total": 738000, "paid": 0, "owing": 738000, "status": "overdue", "status_label": "Overdue"},
         {"number": "RCT-2401", "date": "07 Nov 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 46800, "paid": 46800, "owing": 0, "status": "paid", "status_label": "Paid"},
     ]
 
