@@ -308,13 +308,6 @@ html::-webkit-scrollbar {
   white-space: nowrap;
 }
 
-.action-buttons {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: var(--space-3);
-  padding: 2rem 1.5rem;
-}
-
 .btn {
   display: inline-flex;
   align-items: center;
@@ -1918,12 +1911,6 @@ body.receipt-drawer-open {
     display: none;
   }
 
-  .action-buttons {
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    padding: 1.25rem 1rem;
-  }
-
   .btn {
     flex: 1 1 auto;
     padding: var(--space-2);
@@ -1964,11 +1951,6 @@ body.receipt-drawer-open {
 }
 
 @media (max-width: 520px) {
-  .action-buttons {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-
   .activity-table thead {
     position: absolute;
     width: 1px;
