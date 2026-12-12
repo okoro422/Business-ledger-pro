@@ -98,7 +98,9 @@ html::-webkit-scrollbar {
   background-color: var(--primary-hover);
   color: #fffbeb;
 }
-
+.btn-primary, .btn-secondary{
+  text-decoration: none;
+}
 .brand-title {
   font-size: var(--fs-xl);
   line-height: 1.2;
