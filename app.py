@@ -6,7 +6,64 @@ from flask_sqlalchemy import SQLAlchemy
 app = Flask(__name__)
 basedir = os.path.abspath(os.path.dirname(__file__))
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(basedir, "bizledger.db")
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+db = SQLAlchemy(app)
+class PricebookItem(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(150), nullable=False)
+    sku = db.Column(db.String(60), nullable=False, default="_")
+    category = db.Column(db.String(80), nullable=False, default="General")
+    unit = db.Column(db.String(40), nullable=False, default="piece")
+    cost_raw = db.Column(db.Integer, nullable=False, default=0)
+    price_raw = db.Column(db.Integer, nullable=False, default=0)
+    updated_at = db.Column(db.String(30), nullable=False, default="09 Dec 2026")
+    def __repr__(self):
+        return f"<PricebookItem - {self.name} {self.sku}>"
 
+class CreditAccount(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    customer = db.Column(db.String(120), nullable=False)
+    company = db.Column(db.String(160), nullable=False, default="Musa Beauty Store, Monday Market")
+    phone = db.Column(db.String(40), nullable=False, default="09068007756")
+    taken = db.Column(db.Integer, nullable=False, default=0)
+    paid = db.Column(db.Integer, nullable=False, default=0)
+    balance = db.Column(db.Integer, nullable=False, default=0)
+    due_date = db.Column(db.String(30), nullable=False, default="20 Dec 2026")
+    due_label = db.Column(db.String(40), nullable=False, default="current")
+    status = db.Column(db.String(20), nullable=False, default="current")
+    status_label = db.Column(db.String(20), nullable=False, default="current")
+    def __repr__(self):
+        return f"<CreditAccount - {self.customer}>"
+
+class ReceiptRecord(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    number = db.Column(db.String(40), nullable=False, default="RCT-2416")
+    date = db.Column(db.String(30), nullable=False, default="07 Dec 2026")
+    customer = db.Column(db.String(120), nullable=False, default="Musa Beauty Store")
+    items = db.Column(db.Integer, nullable=False, default=1)
+    mode = db.Column(db.String(60), nullable=False, default="Cash")
+    total = db.Column(db.Integer, nullable=False, default=0)
+    paid = db.Column(db.Integer, nullable=False, default=0)
+    owing = db.Column(db.Integer, nullable=False, default=0)
+    status = db.Column(db.String(30), nullable=False, default="paid")
+    status_label = db.Column(db.String(30), nullable=False, default="paid")
+    def __repr__(self):
+        return f"<ReceiptRecord - {self.customer} {self.number}>"
+
+def init_db():
+    with app.app_context():
+        db.create_all()
+        if PricebookItem.query.count() == 0:
+            item = PricebookItem(name="Vitamin C Brightening Serum (30ml)", 
+                             sku="COS-001", 
+                             category="Skin Care", 
+                             unit="Bottle",
+                             cost_raw=7800,
+                             price_raw=10500, 
+                             updated_at="08 Dec 2026"
+                             )
+            db.session.add(item)
+            db.session.commit()
 @app.route("/")
 @app.route("/dashboard")
 def home():
@@ -124,82 +181,23 @@ def home():
 @app.route("/pricebook")
 def pricebook():
     todays_date = datetime.now().strftime("%A, %d %B %Y")
-
-    pricebook_items = [
-        {
-            "name": "Vitamin C Brightening Serum (30ml)",
-            "sku": "COS-001",
-            "category": "Skin Care",
-            "unit": "Bottle",
-            "cost_raw": 7800,
-            "purchase_cost": "₦7,800.00",
-            "price_raw": 10500,
-            "selling_price": "₦10,500.00",
-            "margin": "25.7%",
-            "updated_at": "08 Dec 2026",
-        },
-        {
-            "name": "Velvet Matte Lipstick",
-            "sku": "COS-002",
-            "category": "Makeup",
-            "unit": "Piece",
-            "cost_raw": 3200,
-            "purchase_cost": "₦3,200.00",
-            "price_raw": 5000,
-            "selling_price": "₦5,000.00",
-            "margin": "36.0%",
-            "updated_at": "09 Dec 2026",
-        },
-        {
-            "name": "Hydrating Body Lotion (500ml)",
-            "sku": "COS-003",
-            "category": "Body Care",
-            "unit": "Bottle",
-            "cost_raw": 4200,
-            "purchase_cost": "₦4,200.00",
-            "price_raw": 6000,
-            "selling_price": "₦6,000.00",
-            "margin": "30.0%",
-            "updated_at": "07 Dec 2026",
-        },
-        {
-            "name": "Eau de Parfum (50ml)",
-            "sku": "COS-004",
-            "category": "Fragrance",
-            "unit": "Bottle",
-            "cost_raw": 12000,
-            "purchase_cost": "₦12,000.00",
-            "price_raw": 16000,
-            "selling_price": "₦16,000.00",
-            "margin": "25.0%",
-            "updated_at": "06 Dec 2026",
-        },
-        {
-            "name": "Curl Defining Shampoo (400ml)",
-            "sku": "COS-005",
-            "category": "Hair Care",
-            "unit": "Bottle",
-            "cost_raw": 4800,
-            "purchase_cost": "₦4,800.00",
-            "price_raw": 6500,
-            "selling_price": "₦6,500.00",
-            "margin": "26.2%",
-            "updated_at": "09 Dec 2026",
-        },
-        {
-            "name": "Press-on Nail Set",
-            "sku": "COS-006",
-            "category": "Nails & Accessories",
-            "unit": "Set",
-            "cost_raw": 2500,
-            "purchase_cost": "₦2,500.00",
-            "price_raw": 4000,
-            "selling_price": "₦4,000.00",
-            "margin": "37.5%",
-            "updated_at": "09 Dec 2026",
-        },
-    ]
-
+    items = PricebookItem.query.all()
+    pricebook_items = []
+    for item in items:
+        margin_pct = ((item.price_raw - item.cost_raw) / item.price_raw * 100) if item.price_raw else 0.0
+        pricebook_items.append({
+            "name": item.name,
+            "sku": item.sku,
+            "category": item.category,
+            "unit": item.unit,
+            "cost_raw": item.cost_raw,
+            "purchase_cost": f"₦{item.cost_raw:,.2f}",
+            "price_raw": item.price_raw,
+            "selling_price": f"₦{item.price_raw:,.2f}",
+            "margin": f"{margin_pct:.1f}%",
+            "updated_at": item.updated_at,
+        })
+    
     return render_template(
         "pricebook.html",
         date=todays_date,
@@ -367,4 +365,5 @@ def write_receipt():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    init_db()
+    app.run(debug=True, use_reloader=False)
