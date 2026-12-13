@@ -108,6 +108,7 @@
                                     <th class="col-right">Standard Selling Price (₦)</th>
                                     <th class="col-right">Margin %</th>
                                     <th>Last Updated</th>
+                                    <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="pricebook-tbody">
@@ -122,6 +123,9 @@
                                     <td class="col-right pb-price">{{ item.selling_price }}</td>
                                     <td class="col-right pb-margin">{{ item.margin }}</td>
                                     <td class="pb-updated">{{ item.updated_at }}</td>
+                                    <td class="pb-actions">
+                                        <button type="button" class="btn btn-compact pricebook-delete-button" data-delete-product data-item-id="{{item.id}}" aria-label="Delete {{ item.name }}">Delete</button>
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -146,7 +150,7 @@
                     </div>
                     <div class="item-modal-field">
                         <label for="new-item-sku">SKU / Code</label>
-                        <input type="text" id="new-item-sku" class="search-input" placeholder="DC-50">
+                        <input type="text" id="new-item-sku" class="search-input" placeholder="COS-007">
                     </div>
                     <div class="item-modal-field">
                         <label for="new-item-category">Category</label>
@@ -320,6 +324,17 @@
           row.appendChild(cell);
         });
 
+        const actionsCell = document.createElement("td");
+        actionsCell.className = "pb-actions";
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "btn btn-compact pricebook-delete-button";
+        deleteButton.dataset.deleteProduct = "";
+        deleteButton.textContent = "Delete";
+        deleteButton.setAttribute("aria-label", `Delete ${name}`);
+        actionsCell.appendChild(deleteButton);
+        row.appendChild(actionsCell);
+
         document.getElementById("pricebook-tbody").appendChild(row);
         addItemForm.reset();
         document.getElementById("new-item-category").value = "Skin Care";
@@ -328,6 +343,20 @@
         document.getElementById("new-item-margin").textContent = "—";
         closeItemModal();
         filterPricebook();
+      });
+
+      document.getElementById("pricebook-tbody").addEventListener("click", async (event) => {
+        const deleteButton = event.target.closest("[data-delete-product]");
+        if (!deleteButton || !window.confirm("Delete this product from the current view?")) return;
+        const row = deleteButton.closest(".pricebook-row");
+        const itemId = deleteButton.dataset.itemId;
+        if (!itemId) return;
+        const response = await fetch(`/pricebook/${itemId}/delete`, { method: "POST"});
+        if (!response.ok) return;
+        if (row) {
+          row.remove();
+          filterPricebook();
+        }
       });
 
       if (hideCostsCheckbox) {

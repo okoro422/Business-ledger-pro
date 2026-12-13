@@ -997,7 +997,7 @@ html::-webkit-scrollbar {
 
 .pricebook-grid {
   width: 100%;
-  min-width: 920px;
+  min-width: 1020px;
   table-layout: auto;
   border-collapse: collapse;
   text-align: left;
@@ -1086,6 +1086,27 @@ html::-webkit-scrollbar {
 
 .pricebook-grid.is-costs-hidden .cost-col {
   display: none;
+}
+
+.pricebook-delete-button {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.pricebook-delete-button:hover {
+  color: var(--text-on-primary);
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+.credit-payment-toggle {
+  flex: 0 0 auto;
+}
+
+.credit-settled-label {
+  color: var(--success);
+  font-size: var(--fs-xs);
+  font-weight: 600;
 }
 .receipt-page-section {
   width: 100%;
@@ -1776,7 +1797,7 @@ body.receipt-drawer-open {
   }
 
   .pricebook-grid {
-    min-width: 920px;
+    min-width: 1020px;
   }
 
   .pricebook-grid th,
@@ -2185,7 +2206,7 @@ body.receipt-drawer-open {
 }
 
 .credit-data-table {
-  min-width: 920px;
+  min-width: 1020px;
 }
 
 .ledger-data-table th {

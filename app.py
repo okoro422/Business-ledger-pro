@@ -186,6 +186,7 @@ def pricebook():
     for item in items:
         margin_pct = ((item.price_raw - item.cost_raw) / item.price_raw * 100) if item.price_raw else 0.0
         pricebook_items.append({
+            "id": item.id,
             "name": item.name,
             "sku": item.sku,
             "category": item.category,
@@ -210,92 +211,21 @@ def pricebook():
 
 @app.route("/credit")
 def credit_book():
-    accounts = [
-        {
-            "customer": "Musa Beauty Store",
-            "company": "Musa Beauty Store, Monday Market",
-            "phone": "0803 412 7788",
-            "taken": 2940000,
-            "paid": 700000,
-            "balance": 2240000,
-            "due_date": "01 Dec 2026",
-            "due_label": "6 days overdue",
-            "status": "overdue",
-            "status_label": "Overdue",
-        },
-        {
-            "customer": "Aisha Glow Cosmetics",
-            "company": "Aisha Glow Cosmetics",
-            "phone": "0807 250 1183",
-            "taken": 738000,
-            "paid": 0,
-            "balance": 738000,
-            "due_date": "23 Nov 2026",
-            "due_label": "14 days overdue",
-            "status": "overdue",
-            "status_label": "Overdue",
-        },
-        {
-            "customer": "Mairi Beauty Supplies",
-            "company": "Mairi Beauty Supplies, Customs",
-            "phone": "0815 338 6640",
-            "taken": 602000,
-            "paid": 300000,
-            "balance": 302000,
-            "due_date": "06 Dec 2026",
-            "due_label": "1 day overdue",
-            "status": "overdue",
-            "status_label": "Overdue",
-        },
-        {
-            "customer": "Bama Beauty Lounge",
-            "company": "Bama Beauty Lounge",
-            "phone": "0809 774 3302",
-            "taken": 1048600,
-            "paid": 0,
-            "balance": 1048600,
-            "due_date": "12 Dec 2026",
-            "due_label": "in 5 days",
-            "status": "soon",
-            "status_label": "Due Soon",
-        },
-        {
-            "customer": "Zainab Beauty Studio",
-            "company": "Zainab Beauty Studio, Gwange",
-            "phone": "0806 120 4491",
-            "taken": 1128000,
-            "paid": 280000,
-            "balance": 848000,
-            "due_date": "12 Dec 2026",
-            "due_label": "in 5 days",
-            "status": "soon",
-            "status_label": "Due Soon",
-        },
-        {
-            "customer": "Lawan Beauty Mart",
-            "company": "Lawan Beauty Mart",
-            "phone": "0802 566 9017",
-            "taken": 2200000,
-            "paid": 650000,
-            "balance": 1550000,
-            "due_date": "16 Dec 2026",
-            "due_label": "in 9 days",
-            "status": "current",
-            "status_label": "Current",
-        },
-        {
-            "customer": "Gombe Glow Cosmetics",
-            "company": "Gombe Glow Cosmetics",
-            "phone": "0812 903 5521",
-            "taken": 1818000,
-            "paid": 1009000,
-            "balance": 809000,
-            "due_date": "20 Dec 2026",
-            "due_label": "in 13 days",
-            "status": "current",
-            "status_label": "Current",
-        },
-    ]
+    db_accounts = CreditAccount.query.all()
+    accounts = []
+    for acct in db_accounts:
+        accounts.append({
+            "customer": acct.customer,
+            "company": acct.company,
+            "phone": acct.phone,
+            "taken": acct.taken,
+            "paid": acct.paid,
+            "balance": acct.balance,
+            "due_date": acct.due_date,
+            "due_label": acct.due_label,
+            "status": acct.status,
+            "status_label": acct.status_label,
+        })
 
     return render_template(
         "credit.html",

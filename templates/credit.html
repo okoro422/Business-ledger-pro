@@ -46,23 +46,23 @@
                 <div class="credit-summary-grid">
                     <article class="credit-summary-card">
                         <h3>Total Outstanding</h3>
-                        <p class="credit-summary-amount">₦{{ total_outstanding }}</p>
-                        <span>{{ accounts | length }} debtors</span>
+                        <p class="credit-summary-amount">₦<span id="credit-total-outstanding">{{ total_outstanding }}</span></p>
+                        <span><span id="credit-debtor-count">{{ accounts | selectattr("balance", "gt", 0) | list | length }}</span> debtors</span>
                     </article>
                     <article class="credit-summary-card credit-summary-card--overdue">
                         <h3>Overdue</h3>
-                        <p class="credit-summary-amount">₦{{ overdue_total }}</p>
-                        <span>{{ overdue_count }} accounts</span>
+                        <p class="credit-summary-amount">₦<span id="credit-overdue-total">{{ overdue_total }}</span></p>
+                        <span><span id="credit-overdue-count">{{ overdue_count }}</span> accounts</span>
                     </article>
                     <article class="credit-summary-card credit-summary-card--soon">
                         <h3>Due Within 7 Days</h3>
-                        <p class="credit-summary-amount">₦{{ due_soon_total }}</p>
-                        <span>{{ due_soon_count }} accounts</span>
+                        <p class="credit-summary-amount">₦<span id="credit-due-soon-total">{{ due_soon_total }}</span></p>
+                        <span><span id="credit-due-soon-count">{{ due_soon_count }}</span> accounts</span>
                     </article>
                     <article class="credit-summary-card credit-summary-card--current">
                         <h3>Current</h3>
-                        <p class="credit-summary-amount">₦{{ current_total }}</p>
-                        <span>{{ current_count }} accounts</span>
+                        <p class="credit-summary-amount">₦<span id="credit-current-total">{{ current_total }}</span></p>
+                        <span><span id="credit-current-count">{{ current_count }}</span> accounts</span>
                     </article>
                 </div>
 
@@ -72,11 +72,11 @@
                         <input type="search" id="credit-search" class="search-input" placeholder="Search customer, company or phone">
                     </label>
                     <div class="ledger-filter-pills" role="group" aria-label="Filter credit accounts">
-                        <button type="button" class="filter-pill is-active" data-credit-filter="all">All outstanding <span>{{ accounts | length }}</span></button>
+                        <button type="button" class="filter-pill is-active" data-credit-filter="all">All accounts <span>{{ accounts | length }}</span></button>
                         <button type="button" class="filter-pill" data-credit-filter="overdue">Overdue <span>{{ overdue_count }}</span></button>
                         <button type="button" class="filter-pill" data-credit-filter="soon">Due Soon <span>{{ due_soon_count }}</span></button>
                         <button type="button" class="filter-pill" data-credit-filter="current">Current <span>{{ current_count }}</span></button>
-                        <button type="button" class="filter-pill" data-credit-filter="settled">Settled <span>0</span></button>
+                        <button type="button" class="filter-pill" data-credit-filter="settled">Settled <span id="credit-settled-count">{{ accounts | selectattr("balance", "le", 0) | list | length }}</span></button>
                     </div>
                     <span class="ledger-result-count" id="credit-result-count">{{ accounts | length }} accounts</span>
                 </div>
@@ -93,18 +93,27 @@
                                     <th scope="col" class="number-cell">Outstanding Balance (₦)</th>
                                     <th scope="col">Due Date</th>
                                     <th scope="col">Status</th>
+                                    <th scope="col">Action</th>
                                 </tr>
                             </thead>
                             <tbody id="credit-account-rows">
                                 {% for account in accounts %}
-                                <tr class="credit-account-row" data-status="{{ account.status }}" data-search="{{ (account.customer ~ ' ' ~ account.company ~ ' ' ~ account.phone) | lower }}">
+                                {% set settled = account.balance <= 0 %}
+                                <tr class="credit-account-row" data-status="{{ 'paid' if settled else account.status }}" data-search="{{ (account.customer ~ ' ' ~ account.company ~ ' ' ~ account.phone) | lower }}" data-paid-amount="{{ account.paid }}" data-balance-amount="{{ account.balance }}">
                                     <td class="credit-customer-name">{{ account.customer }}</td>
                                     <td><span class="credit-company-name">{{ account.company }}</span><span class="credit-phone">{{ account.phone }}</span></td>
                                     <td class="number-cell">{{ "{:,.0f}".format(account.taken) }}</td>
-                                    <td class="number-cell paid-cell">{{ "{:,.0f}".format(account.paid) }}</td>
-                                    <td class="number-cell balance-cell balance-cell--{{ account.status }}">{{ "{:,.0f}".format(account.balance) }}</td>
-                                    <td><span class="credit-due-date">{{ account.due_date }}</span><span class="credit-due-label credit-due-label--{{ account.status }}">{{ account.due_label }}</span></td>
-                                    <td><span class="ledger-status ledger-status--{{ account.status }}">{{ account.status_label }}</span></td>
+                                    <td class="number-cell paid-cell credit-paid-amount">{{ "{:,.0f}".format(account.paid) }}</td>
+                                    <td class="number-cell balance-cell balance-cell--{{ 'paid' if settled else account.status }} credit-balance-amount">{{ "{:,.0f}".format(account.balance) }}</td>
+                                    <td><span class="credit-due-date">{{ account.due_date }}</span><span class="credit-due-label credit-due-label--{{ 'paid' if settled else account.status }}">{{ "Settled" if settled else account.due_label }}</span></td>
+                                    <td><span class="ledger-status ledger-status--{{ 'paid' if settled else account.status }}">{{ "Paid" if settled else account.status_label }}</span></td>
+                                    <td>
+                                        {% if account.balance > 0 %}
+                                        <button type="button" class="btn btn-primary btn-compact credit-payment-toggle" data-payment-action="mark-paid">Mark Paid</button>
+                                        {% else %}
+                                        <span class="credit-settled-label">Settled</span>
+                                        {% endif %}
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -120,20 +129,125 @@
       const creditRows = Array.from(document.querySelectorAll(".credit-account-row"));
       const creditFilters = Array.from(document.querySelectorAll("[data-credit-filter]"));
       const creditCount = document.getElementById("credit-result-count");
+      const emptyState = document.getElementById("credit-empty-state");
       let activeCreditFilter = "all";
+
+      function formatAmount(amount) {
+        return amount.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function updateCreditSummary() {
+        const totals = { all: 0, overdue: 0, soon: 0, current: 0 };
+        const counts = { open: 0, overdue: 0, soon: 0, current: 0, settled: 0 };
+
+        creditRows.forEach((row) => {
+          const balance = Number(row.dataset.balanceAmount);
+          const status = row.dataset.status;
+          totals.all += balance;
+          if (balance > 0) {
+            counts.open += 1;
+            if (["overdue", "soon", "current"].includes(status)) totals[status] += balance;
+            if (["overdue", "soon", "current"].includes(status)) counts[status] += 1;
+          } else {
+            counts.settled += 1;
+          }
+        });
+
+        document.getElementById("credit-total-outstanding").textContent = formatAmount(totals.all);
+        document.getElementById("credit-debtor-count").textContent = counts.open;
+        document.getElementById("credit-overdue-total").textContent = formatAmount(totals.overdue);
+        document.getElementById("credit-overdue-count").textContent = counts.overdue;
+        document.getElementById("credit-due-soon-total").textContent = formatAmount(totals.soon);
+        document.getElementById("credit-due-soon-count").textContent = counts.soon;
+        document.getElementById("credit-current-total").textContent = formatAmount(totals.current);
+        document.getElementById("credit-current-count").textContent = counts.current;
+        document.getElementById("credit-settled-count").textContent = counts.settled;
+      }
 
       function filterCreditAccounts() {
         const query = creditSearch.value.trim().toLowerCase();
         let visibleCount = 0;
         creditRows.forEach((row) => {
           const matchesQuery = row.dataset.search.includes(query);
-          const matchesStatus = activeCreditFilter === "all" || row.dataset.status === activeCreditFilter;
+          const matchesStatus = activeCreditFilter === "all"
+            || (activeCreditFilter === "settled" ? row.dataset.status === "paid" : row.dataset.status === activeCreditFilter);
           row.hidden = !(matchesQuery && matchesStatus);
           if (!row.hidden) visibleCount += 1;
         });
         creditCount.textContent = `${visibleCount} ${visibleCount === 1 ? "account" : "accounts"}`;
-        document.getElementById("credit-empty-state").hidden = visibleCount > 0;
+        emptyState.hidden = visibleCount > 0;
+        updateCreditSummary();
+
+        creditFilters.forEach((button) => {
+          const status = button.dataset.creditFilter;
+          const count = status === "all"
+            ? creditRows.length
+            : creditRows.filter((row) => status === "settled" ? row.dataset.status === "paid" : row.dataset.status === status).length;
+          const badge = button.querySelector("span");
+          if (badge) badge.textContent = count;
+        });
       }
+
+      creditRows.forEach((row) => {
+        const button = row.querySelector(".credit-payment-toggle");
+        if (!button) return;
+
+        button.addEventListener("click", () => {
+          const paidCell = row.querySelector(".credit-paid-amount");
+          const balanceCell = row.querySelector(".credit-balance-amount");
+          const dueLabel = row.querySelector(".credit-due-label");
+          const statusBadge = row.querySelector(".ledger-status");
+
+          if (button.dataset.paymentAction === "mark-paid") {
+            const balance = Number(row.dataset.balanceAmount);
+            if (balance <= 0 || !window.confirm("Mark this customer as fully paid?")) return;
+
+            row.dataset.previousPaidAmount = row.dataset.paidAmount;
+            row.dataset.previousBalanceAmount = row.dataset.balanceAmount;
+            row.dataset.previousStatus = row.dataset.status;
+            row.dataset.previousDueLabel = dueLabel.textContent;
+            row.dataset.previousStatusLabel = statusBadge.textContent;
+            row.dataset.paidAmount = String(Number(row.dataset.paidAmount) + balance);
+            row.dataset.balanceAmount = "0";
+            paidCell.textContent = Number(row.dataset.paidAmount).toLocaleString("en-NG");
+            balanceCell.textContent = "0";
+            button.dataset.paymentAction = "unpay";
+            button.textContent = "Unpay";
+            button.className = "btn btn-secondary btn-compact credit-payment-toggle";
+            row.dataset.status = "paid";
+            dueLabel.textContent = "Settled";
+            dueLabel.className = "credit-due-label credit-due-label--paid";
+            statusBadge.textContent = "Paid";
+            statusBadge.className = "ledger-status ledger-status--paid";
+            balanceCell.className = "number-cell balance-cell balance-cell--paid credit-balance-amount";
+          } else {
+            if (!window.confirm("Undo the paid mark for this customer?")) return;
+
+            row.dataset.paidAmount = row.dataset.previousPaidAmount;
+            row.dataset.balanceAmount = row.dataset.previousBalanceAmount;
+            paidCell.textContent = Number(row.dataset.paidAmount).toLocaleString("en-NG");
+            balanceCell.textContent = Number(row.dataset.balanceAmount).toLocaleString("en-NG");
+            row.dataset.status = row.dataset.previousStatus;
+            dueLabel.textContent = row.dataset.previousDueLabel;
+            dueLabel.className = `credit-due-label credit-due-label--${row.dataset.status}`;
+            statusBadge.textContent = row.dataset.previousStatusLabel;
+            statusBadge.className = `ledger-status ledger-status--${row.dataset.status}`;
+            balanceCell.className = `number-cell balance-cell balance-cell--${row.dataset.status} credit-balance-amount`;
+            button.dataset.paymentAction = "mark-paid";
+            button.textContent = "Mark Paid";
+            button.className = "btn btn-primary btn-compact credit-payment-toggle";
+            delete row.dataset.previousPaidAmount;
+            delete row.dataset.previousBalanceAmount;
+            delete row.dataset.previousStatus;
+            delete row.dataset.previousDueLabel;
+            delete row.dataset.previousStatusLabel;
+          }
+
+          activeCreditFilter = "all";
+          creditFilters.forEach((filter) => filter.classList.toggle("is-active", filter.dataset.creditFilter === "all"));
+          filterCreditAccounts();
+        });
+      });
 
       creditSearch.addEventListener("input", filterCreditAccounts);
       creditFilters.forEach((button) => {
@@ -143,6 +257,7 @@
           filterCreditAccounts();
         });
       });
+      filterCreditAccounts();
     </script>
     <script src="/static/navigation.js"></script>
 </body>
