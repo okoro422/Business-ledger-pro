@@ -81,6 +81,7 @@
                     <span class="ledger-result-count" id="credit-result-count">{{ accounts | length }} accounts</span>
                 </div>
 
+                <p id="credit-action-error" class="inline-feedback" role="alert" hidden></p>
                 <div class="ledger-data-card">
                     <div class="ledger-table-scroll">
                         <table class="ledger-data-table credit-data-table">
@@ -99,7 +100,7 @@
                             <tbody id="credit-account-rows">
                                 {% for account in accounts %}
                                 {% set settled = account.balance <= 0 %}
-                                <tr class="credit-account-row" data-status="{{ 'paid' if settled else account.status }}" data-search="{{ (account.customer ~ ' ' ~ account.company ~ ' ' ~ account.phone) | lower }}" data-paid-amount="{{ account.paid }}" data-balance-amount="{{ account.balance }}">
+                                <tr class="credit-account-row" data-account-id="{{account.id}}" data-status="{{ 'paid' if settled else account.status }}" data-search="{{ (account.customer ~ ' ' ~ account.company ~ ' ' ~ account.phone) | lower }}" data-paid-amount="{{ account.paid }}" data-balance-amount="{{ account.balance }}">
                                     <td class="credit-customer-name">{{ account.customer }}</td>
                                     <td><span class="credit-company-name">{{ account.company }}</span><span class="credit-phone">{{ account.phone }}</span></td>
                                     <td class="number-cell">{{ "{:,.0f}".format(account.taken) }}</td>
@@ -108,7 +109,9 @@
                                     <td><span class="credit-due-date">{{ account.due_date }}</span><span class="credit-due-label credit-due-label--{{ 'paid' if settled else account.status }}">{{ "Settled" if settled else account.due_label }}</span></td>
                                     <td><span class="ledger-status ledger-status--{{ 'paid' if settled else account.status }}">{{ "Paid" if settled else account.status_label }}</span></td>
                                     <td>
-                                        {% if account.balance > 0 %}
+                                        {% if account.can_unpay %}
+                                        <button type="button" class="btn btn-secondary btn-compact credit-payment-toggle" data-payment-action="unpay">Unpay</button>
+                                        {% elif account.balance > 0 %}
                                         <button type="button" class="btn btn-primary btn-compact credit-payment-toggle" data-payment-action="mark-paid">Mark Paid</button>
                                         {% else %}
                                         <span class="credit-settled-label">Settled</span>
@@ -130,6 +133,7 @@
       const creditFilters = Array.from(document.querySelectorAll("[data-credit-filter]"));
       const creditCount = document.getElementById("credit-result-count");
       const emptyState = document.getElementById("credit-empty-state");
+      const creditActionError = document.getElementById("credit-action-error");
       let activeCreditFilter = "all";
 
       function formatAmount(amount) {
@@ -192,60 +196,57 @@
         const button = row.querySelector(".credit-payment-toggle");
         if (!button) return;
 
-        button.addEventListener("click", () => {
-          const paidCell = row.querySelector(".credit-paid-amount");
-          const balanceCell = row.querySelector(".credit-balance-amount");
-          const dueLabel = row.querySelector(".credit-due-label");
-          const statusBadge = row.querySelector(".ledger-status");
+        button.addEventListener("click", async () => {
+          const action = button.dataset.paymentAction;
+          if (action === "mark-paid" && !window.confirm("Mark this customer as fully paid?")) return;
+          if (action === "unpay" && !window.confirm("Undo the paid mark for this customer?")) return;
 
-          if (button.dataset.paymentAction === "mark-paid") {
-            const balance = Number(row.dataset.balanceAmount);
-            if (balance <= 0 || !window.confirm("Mark this customer as fully paid?")) return;
+          button.disabled = true;
+          creditActionError.hidden = true;
+          try {
+            const response = await fetch(`/credit/${row.dataset.accountId}/payment`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.ok) {
+              throw new Error(result.error || `Could not update payment (HTTP ${response.status}).`);
+            }
 
-            row.dataset.previousPaidAmount = row.dataset.paidAmount;
-            row.dataset.previousBalanceAmount = row.dataset.balanceAmount;
-            row.dataset.previousStatus = row.dataset.status;
-            row.dataset.previousDueLabel = dueLabel.textContent;
-            row.dataset.previousStatusLabel = statusBadge.textContent;
-            row.dataset.paidAmount = String(Number(row.dataset.paidAmount) + balance);
-            row.dataset.balanceAmount = "0";
-            paidCell.textContent = Number(row.dataset.paidAmount).toLocaleString("en-NG");
-            balanceCell.textContent = "0";
-            button.dataset.paymentAction = "unpay";
-            button.textContent = "Unpay";
-            button.className = "btn btn-secondary btn-compact credit-payment-toggle";
-            row.dataset.status = "paid";
-            dueLabel.textContent = "Settled";
-            dueLabel.className = "credit-due-label credit-due-label--paid";
-            statusBadge.textContent = "Paid";
-            statusBadge.className = "ledger-status ledger-status--paid";
-            balanceCell.className = "number-cell balance-cell balance-cell--paid credit-balance-amount";
-          } else {
-            if (!window.confirm("Undo the paid mark for this customer?")) return;
+            const paidCell = row.querySelector(".credit-paid-amount");
+            const balanceCell = row.querySelector(".credit-balance-amount");
+            const dueLabel = row.querySelector(".credit-due-label");
+            const statusBadge = row.querySelector(".ledger-status");
+            row.dataset.paidAmount = String(result.paid);
+            row.dataset.balanceAmount = String(result.balance);
+            row.dataset.status = result.status;
+            paidCell.textContent = Number(result.paid).toLocaleString("en-NG");
+            balanceCell.textContent = Number(result.balance).toLocaleString("en-NG");
+            dueLabel.textContent = result.due_label;
+            dueLabel.className = `credit-due-label credit-due-label--${result.status}`;
+            statusBadge.textContent = result.status_label;
+            statusBadge.className = `ledger-status ledger-status--${result.status}`;
+            balanceCell.className = `number-cell balance-cell balance-cell--${result.status} credit-balance-amount`;
 
-            row.dataset.paidAmount = row.dataset.previousPaidAmount;
-            row.dataset.balanceAmount = row.dataset.previousBalanceAmount;
-            paidCell.textContent = Number(row.dataset.paidAmount).toLocaleString("en-NG");
-            balanceCell.textContent = Number(row.dataset.balanceAmount).toLocaleString("en-NG");
-            row.dataset.status = row.dataset.previousStatus;
-            dueLabel.textContent = row.dataset.previousDueLabel;
-            dueLabel.className = `credit-due-label credit-due-label--${row.dataset.status}`;
-            statusBadge.textContent = row.dataset.previousStatusLabel;
-            statusBadge.className = `ledger-status ledger-status--${row.dataset.status}`;
-            balanceCell.className = `number-cell balance-cell balance-cell--${row.dataset.status} credit-balance-amount`;
-            button.dataset.paymentAction = "mark-paid";
-            button.textContent = "Mark Paid";
-            button.className = "btn btn-primary btn-compact credit-payment-toggle";
-            delete row.dataset.previousPaidAmount;
-            delete row.dataset.previousBalanceAmount;
-            delete row.dataset.previousStatus;
-            delete row.dataset.previousDueLabel;
-            delete row.dataset.previousStatusLabel;
+            if (result.can_unpay) {
+              button.dataset.paymentAction = "unpay";
+              button.textContent = "Unpay";
+              button.className = "btn btn-secondary btn-compact credit-payment-toggle";
+            } else {
+              button.dataset.paymentAction = "mark-paid";
+              button.textContent = "Mark Paid";
+              button.className = "btn btn-primary btn-compact credit-payment-toggle";
+            }
+            activeCreditFilter = "all";
+            creditFilters.forEach((filter) => filter.classList.toggle("is-active", filter.dataset.creditFilter === "all"));
+            filterCreditAccounts();
+          } catch (error) {
+            creditActionError.textContent = error instanceof Error ? error.message : "Could not update payment.";
+            creditActionError.hidden = false;
+          } finally {
+            button.disabled = false;
           }
-
-          activeCreditFilter = "all";
-          creditFilters.forEach((filter) => filter.classList.toggle("is-active", filter.dataset.creditFilter === "all"));
-          filterCreditAccounts();
         });
       });
 

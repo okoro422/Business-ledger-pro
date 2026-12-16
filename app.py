@@ -1,5 +1,6 @@
 from datetime import datetime
-from flask import Flask, render_template, request
+from decimal import Decimal, InvalidOperation
+from flask import Flask, jsonify, render_template, request
 import os 
 from flask_sqlalchemy import SQLAlchemy
 
@@ -35,6 +36,14 @@ class CreditAccount(db.Model):
     def __repr__(self):
         return f"<CreditAccount - {self.customer}>"
 
+class CreditPaymentUndo(db.Model):
+    account_id = db.Column(db.Integer, db.ForeignKey("credit_account.id"), primary_key=True)
+    paid = db.Column(db.Integer, nullable=False)
+    balance = db.Column(db.Integer, nullable=False)
+    due_label = db.Column(db.String(40), nullable=False)
+    status = db.Column(db.String(20), nullable=False)
+    status_label = db.Column(db.String(20), nullable=False)
+
 class ReceiptRecord(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     number = db.Column(db.String(40), nullable=False, default="RCT-2416")
@@ -49,6 +58,15 @@ class ReceiptRecord(db.Model):
     status_label = db.Column(db.String(30), nullable=False, default="paid")
     def __repr__(self):
         return f"<ReceiptRecord - {self.customer} {self.number}>"
+
+def parse_non_negative_whole_amount(value):
+    try:
+        amount = Decimal(str(value).strip())
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if not amount.is_finite() or amount < 0 or amount != amount.to_integral_value():
+        return None
+    return int(amount)
 
 def init_db():
     with app.app_context():
@@ -198,7 +216,7 @@ def pricebook():
             "margin": f"{margin_pct:.1f}%",
             "updated_at": item.updated_at,
         })
-    
+
     return render_template(
         "pricebook.html",
         date=todays_date,
@@ -207,14 +225,61 @@ def pricebook():
         total_items=len(pricebook_items),
         categories_count=len({item["category"] for item in pricebook_items}),
     )
+@app.route("/pricebook/<int:item_id>/delete", methods=["POST"])
+def delete_pricebook_item(item_id):
+    db.session.delete(PricebookItem.query.get_or_404(item_id))
+    db.session.commit()
+    return ("", 204)
+
+@app.route("/pricebook/add", methods=["POST"])
+def add_pricebook_item():
+    if request.is_json:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"ok": False, "error": "A JSON object is required"}), 400
+    else:
+        data = request.form
+    name = (data.get("name") or "").strip()
+    sku = (data.get("sku") or "").strip().upper() or "-"
+    category = (data.get("category") or "").strip() or "General"
+    unit = (data.get("unit") or "").strip() or "piece"
+    if not name:
+        return jsonify({"ok": False, "error": "Name is required"}), 400
+    cost_raw = parse_non_negative_whole_amount(data.get("cost_raw"))
+    if cost_raw is None:
+        return jsonify({"ok": False, "error": "Purchase cost must be a non-negative whole number"}), 400
+    price_raw = parse_non_negative_whole_amount(data.get("price_raw"))
+    if price_raw is None:
+        return jsonify({"ok": False, "error": "Selling price must be a non-negative whole number"}), 400
+
+    updated_at = datetime.now().strftime("%d %b %Y")
+    new_item = PricebookItem(name=name, sku=sku, category=category, unit=unit, cost_raw=cost_raw, price_raw=price_raw, updated_at=updated_at)
+    db.session.add(new_item)
+    db.session.commit()
+
+    return jsonify({
+        "ok": True,
+        "id": new_item.id,
+        "name": new_item.name,
+        "sku": new_item.sku,
+        "category": new_item.category,
+        "unit": new_item.unit,
+        "cost_raw": new_item.cost_raw,
+        "price_raw": new_item.price_raw,
+        "updated_at": new_item.updated_at,
+    }), 201
 
 
 @app.route("/credit")
 def credit_book():
     db_accounts = CreditAccount.query.all()
+    undo_account_ids = {
+        account_id for (account_id,) in CreditPaymentUndo.query.with_entities(CreditPaymentUndo.account_id).all()
+    }
     accounts = []
     for acct in db_accounts:
         accounts.append({
+            "id": acct.id,
             "customer": acct.customer,
             "company": acct.company,
             "phone": acct.phone,
@@ -225,6 +290,7 @@ def credit_book():
             "due_label": acct.due_label,
             "status": acct.status,
             "status_label": acct.status_label,
+            "can_unpay": acct.id in undo_account_ids,
         })
 
     return render_template(
@@ -240,6 +306,57 @@ def credit_book():
         due_soon_count=sum(1 for account in accounts if account["status"] == "soon"),
         current_count=sum(1 for account in accounts if account["status"] == "current"),
     )
+@app.route("/credit/<int:account_id>/payment", methods=["POST"])
+def update_credit_payment(account_id):
+    acct = CreditAccount.query.get_or_404(account_id)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "A JSON object is required"}), 400
+
+    action = data.get("action")
+    undo = CreditPaymentUndo.query.get(acct.id)
+    if action == "mark-paid":
+        if acct.balance <= 0:
+            return jsonify({"ok": False, "error": "This account has no outstanding balance"}), 409
+        if undo:
+            return jsonify({"ok": False, "error": "This payment is already marked for undo"}), 409
+        undo = CreditPaymentUndo(
+            account_id=acct.id,
+            paid=acct.paid,
+            balance=acct.balance,
+            due_label=acct.due_label,
+            status=acct.status,
+            status_label=acct.status_label,
+        )
+        db.session.add(undo)
+        acct.paid += acct.balance
+        acct.balance = 0
+        acct.due_label = "Settled"
+        acct.status = "paid"
+        acct.status_label = "Paid"
+    elif action == "unpay":
+        if not undo:
+            return jsonify({"ok": False, "error": "There is no saved payment to undo"}), 409
+        acct.paid = undo.paid
+        acct.balance = undo.balance
+        acct.due_label = undo.due_label
+        acct.status = undo.status
+        acct.status_label = undo.status_label
+        db.session.delete(undo)
+    else:
+        return jsonify({"ok": False, "error": "Action must be 'mark-paid' or 'unpay'"}), 400
+
+    db.session.commit()
+    return jsonify({
+        "ok": True,
+        "id": acct.id,
+        "paid": acct.paid,
+        "balance": acct.balance,
+        "status": acct.status,
+        "status_label": acct.status_label,
+        "due_label": acct.due_label,
+        "can_unpay": action == "mark-paid",
+    })
 
 
 @app.route("/sales-archives")

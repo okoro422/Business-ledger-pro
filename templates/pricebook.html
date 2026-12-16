@@ -88,6 +88,7 @@
                 </div>
             </div>
 
+            <p id="pricebook-feedback" class="inline-feedback" role="alert" hidden></p>
             <section class="pricebook-section" aria-label="Price book catalog">
                 <article class="panel-card">
                     <div class="panel-head">
@@ -178,16 +179,17 @@
                     <div class="item-modal-field item-modal-field--spacer" aria-hidden="true"></div>
                     <div class="item-modal-field">
                         <label for="new-item-cost">Purchase Cost (₦)</label>
-                        <input type="number" id="new-item-cost" class="search-input" min="0" step="0.01" value="0.00" required>
+                        <input type="number" id="new-item-cost" class="search-input" min="0" step="1" value="0" required>
                     </div>
                     <div class="item-modal-field">
                         <label for="new-item-price">Standard Selling Price (₦)</label>
-                        <input type="number" id="new-item-price" class="search-input" min="0" step="0.01" value="0.00" required>
+                        <input type="number" id="new-item-price" class="search-input" min="0" step="1" value="0" required>
                     </div>
                     <div class="item-margin-preview">
                         <span>Margin on selling price</span>
                         <strong id="new-item-margin">—</strong>
                     </div>
+                    <p id="add-item-error" class="inline-feedback" role="alert" hidden></p>
                 </div>
                 <footer class="item-modal__footer">
                     <button type="button" class="btn btn-secondary" id="cancel-add-item">Cancel</button>
@@ -205,7 +207,10 @@
       const countBadge = document.getElementById("pricebook-count");
       const itemModalLayer = document.getElementById("item-modal-layer");
       const addItemForm = document.getElementById("add-item-form");
+      const addItemError = document.getElementById("add-item-error");
+      const addProductButton = addItemForm.querySelector('button[type="submit"]');
       const openItemModalButton = document.getElementById("open-add-item");
+      const pricebookFeedback = document.getElementById("pricebook-feedback");
       let previousItemModalFocus = null;
 
       function syncPurchaseCosts() {
@@ -262,6 +267,7 @@
 
       openItemModalButton.addEventListener("click", () => {
         previousItemModalFocus = document.activeElement;
+        addItemError.hidden = true;
         itemModalLayer.hidden = false;
         document.body.classList.add("item-modal-open");
         document.getElementById("new-item-name").focus();
@@ -290,72 +296,116 @@
         document.getElementById(id).addEventListener("input", updateItemMargin);
       });
 
-      addItemForm.addEventListener("submit", (event) => {
+      addItemForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!addItemForm.reportValidity()) return;
 
-        const name = document.getElementById("new-item-name").value.trim();
-        const sku = document.getElementById("new-item-sku").value.trim() || "—";
-        const category = document.getElementById("new-item-category").value.trim();
-        const unit = document.getElementById("new-item-unit").value;
-        const cost = Number.parseFloat(document.getElementById("new-item-cost").value) || 0;
-        const price = Number.parseFloat(document.getElementById("new-item-price").value) || 0;
-        const margin = price > 0 ? `${(((price - cost) / price) * 100).toFixed(1)}%` : "—";
-        const categoryValue = addCategoryOption(category);
-        const row = document.createElement("tr");
-        row.className = "pricebook-row";
-        row.dataset.category = categoryValue;
-        row.dataset.search = `${name} ${sku} ${category}`.toLowerCase();
+        const requestBody = {
+          name: document.getElementById("new-item-name").value.trim(),
+          sku: document.getElementById("new-item-sku").value.trim(),
+          category: document.getElementById("new-item-category").value.trim(),
+          unit: document.getElementById("new-item-unit").value,
+          cost_raw: document.getElementById("new-item-cost").value,
+          price_raw: document.getElementById("new-item-price").value,
+        };
+        addProductButton.disabled = true;
+        addItemError.hidden = true;
 
-        [
-          { value: String(pricebookTable.tBodies[0].rows.length + 1), className: "col-center pb-sn" },
-          { value: name, className: "pb-item-name" },
-          { value: sku, className: "pb-sku" },
-          { value: category, className: "pb-category" },
-          { value: unit, className: "pb-unit" },
-          { value: `₦${cost.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, className: "col-right pb-cost cost-col" },
-          { value: `₦${price.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, className: "col-right pb-price" },
-          { value: margin, className: "col-right pb-margin" },
-          { value: new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date()), className: "pb-updated" }
-        ].forEach((cellData) => {
-          const cell = document.createElement("td");
-          cell.className = cellData.className;
-          cell.textContent = cellData.value;
-          row.appendChild(cell);
-        });
+        try {
+          const response = await fetch("/pricebook/add", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(requestBody),
+          });
+          let result;
+          try {
+            result = await response.json();
+          } catch {
+            throw new Error(`Could not save product (HTTP ${response.status}).`);
+          }
+          if (!response.ok || !result.ok) {
+            throw new Error(result.error || `Could not save product (HTTP ${response.status}).`);
+          }
 
-        const actionsCell = document.createElement("td");
-        actionsCell.className = "pb-actions";
-        const deleteButton = document.createElement("button");
-        deleteButton.type = "button";
-        deleteButton.className = "btn btn-compact pricebook-delete-button";
-        deleteButton.dataset.deleteProduct = "";
-        deleteButton.textContent = "Delete";
-        deleteButton.setAttribute("aria-label", `Delete ${name}`);
-        actionsCell.appendChild(deleteButton);
-        row.appendChild(actionsCell);
+          const cost = Number(result.cost_raw);
+          const price = Number(result.price_raw);
+          const margin = price > 0 ? `${(((price - cost) / price) * 100).toFixed(1)}%` : "—";
+          const categoryValue = addCategoryOption(result.category);
+          const row = document.createElement("tr");
+          row.className = "pricebook-row";
+          row.dataset.category = categoryValue;
+          row.dataset.search = `${result.name} ${result.sku} ${result.category}`.toLowerCase();
 
-        document.getElementById("pricebook-tbody").appendChild(row);
-        addItemForm.reset();
-        document.getElementById("new-item-category").value = "Skin Care";
-        document.getElementById("new-item-cost").value = "0.00";
-        document.getElementById("new-item-price").value = "0.00";
-        document.getElementById("new-item-margin").textContent = "—";
-        closeItemModal();
-        filterPricebook();
+          [
+            { value: String(pricebookTable.tBodies[0].rows.length + 1), className: "col-center pb-sn" },
+            { value: result.name, className: "pb-item-name" },
+            { value: result.sku, className: "pb-sku" },
+            { value: result.category, className: "pb-category" },
+            { value: result.unit, className: "pb-unit" },
+            { value: `₦${cost.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, className: "col-right pb-cost cost-col" },
+            { value: `₦${price.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, className: "col-right pb-price" },
+            { value: margin, className: "col-right pb-margin" },
+            { value: result.updated_at, className: "pb-updated" }
+          ].forEach((cellData) => {
+            const cell = document.createElement("td");
+            cell.className = cellData.className;
+            cell.textContent = cellData.value;
+            row.appendChild(cell);
+          });
+
+          const actionsCell = document.createElement("td");
+          actionsCell.className = "pb-actions";
+          const deleteButton = document.createElement("button");
+          deleteButton.type = "button";
+          deleteButton.className = "btn btn-compact pricebook-delete-button";
+          deleteButton.dataset.deleteProduct = "";
+          deleteButton.dataset.itemId = String(result.id);
+          deleteButton.textContent = "Delete";
+          deleteButton.setAttribute("aria-label", `Delete ${result.name}`);
+          actionsCell.appendChild(deleteButton);
+          row.appendChild(actionsCell);
+
+          document.getElementById("pricebook-tbody").appendChild(row);
+          addItemForm.reset();
+          document.getElementById("new-item-category").value = "Skin Care";
+          document.getElementById("new-item-cost").value = "0";
+          document.getElementById("new-item-price").value = "0";
+          document.getElementById("new-item-margin").textContent = "—";
+          pricebookFeedback.hidden = true;
+          closeItemModal();
+          filterPricebook();
+        } catch (error) {
+          addItemError.textContent = error instanceof Error ? error.message : "Could not save product.";
+          addItemError.hidden = false;
+        } finally {
+          addProductButton.disabled = false;
+        }
       });
 
       document.getElementById("pricebook-tbody").addEventListener("click", async (event) => {
         const deleteButton = event.target.closest("[data-delete-product]");
-        if (!deleteButton || !window.confirm("Delete this product from the current view?")) return;
+        if (!deleteButton || !window.confirm("Delete this product from the catalog?")) return;
         const row = deleteButton.closest(".pricebook-row");
         const itemId = deleteButton.dataset.itemId;
-        if (!itemId) return;
-        const response = await fetch(`/pricebook/${itemId}/delete`, { method: "POST"});
-        if (!response.ok) return;
-        if (row) {
-          row.remove();
-          filterPricebook();
+        if (!itemId) {
+          pricebookFeedback.textContent = "This product has no saved ID. Reload the page and try again.";
+          pricebookFeedback.hidden = false;
+          return;
+        }
+        deleteButton.disabled = true;
+        try {
+          const response = await fetch(`/pricebook/${itemId}/delete`, { method: "POST" });
+          if (!response.ok) throw new Error(`Could not delete product (HTTP ${response.status}).`);
+          if (row) {
+            row.remove();
+            filterPricebook();
+          }
+          pricebookFeedback.hidden = true;
+        } catch (error) {
+          pricebookFeedback.textContent = error instanceof Error ? error.message : "Could not delete product.";
+          pricebookFeedback.hidden = false;
+        } finally {
+          if (row && row.isConnected) deleteButton.disabled = false;
         }
       });
 
