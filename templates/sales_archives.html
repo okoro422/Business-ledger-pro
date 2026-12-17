@@ -18,8 +18,8 @@
                 <li class="sidebar-item"><a href="/dashboard" class="sidebar-link {% if active_route == '/dashboard' or active_route == '/' %}active{% endif %}">Executive Dashboard</a></li>
                 <li class="sidebar-item"><a href="/pricebook" class="sidebar-link {% if active_route == '/pricebook' %}active{% endif %}">Price book</a></li>
                 <li class="sidebar-item"><a href="/receipt" class="sidebar-link {% if active_route == '/receipt' %}active{% endif %}">Write Receipt</a></li>
-                <li class="sidebar-item"><a href="/credit" class="sidebar-link {% if active_route == '/credit' %}active{% endif %}"><span>Credit &amp; Debtors book</span><span class="nav-badge">3</span></a></li>
-                <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link active" aria-current="page"><span>Sales &amp; Receipt Archives</span><span class="nav-badge">{{ receipt_count }}</span></a></li>
+                <li class="sidebar-item"><a href="/credit" class="sidebar-link {% if active_route == '/credit' %}active{% endif %}"><span>Credit &amp; Debtors book</span><span class="nav-badge">{{ sidebar_credit_count }}</span></a></li>
+                <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link active" aria-current="page"><span>Sales &amp; Receipt Archives</span><span class="nav-badge">{{ sidebar_receipt_count }}</span></a></li>
             </ul>
             <div class="aside-bottom">
                 <p class="company-name">AO</p>

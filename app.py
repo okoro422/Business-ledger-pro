@@ -80,8 +80,33 @@ def init_db():
                              price_raw=10500, 
                              updated_at="08 Dec 2026"
                              )
+
             db.session.add(item)
             db.session.commit()
+
+        if ReceiptRecord.query.count() == 0:
+            r1 = ReceiptRecord(
+                number="RCT-234",
+                date="17 DEC 2026",
+                customer="Amed bola",
+                items=1,
+                mode="cash",
+                total=99000,
+                paid=85000,
+                owing=14000,
+                status="overdue",
+                status_label="credit",
+            )
+            db.session.add(r1)
+            db.session.commit()  
+
+@app.context_processor
+def inject_sidebar_counts():
+    return {
+        "sidebar_credit_count": CreditAccount.query.count(),
+        "sidebar_receipt_count": ReceiptRecord.query.count(),
+    }
+
 @app.route("/")
 @app.route("/dashboard")
 def home():
@@ -361,24 +386,24 @@ def update_credit_payment(account_id):
 
 @app.route("/sales-archives")
 def sales_archives():
-    receipts = [
-        {"number": "RCT-2416", "date": "07 Dec 2026", "customer": "Musa Beauty Store", "items": 2, "mode": "Credit / On Account", "total": 1960000, "paid": 0, "owing": 1960000, "status": "credit", "status_label": "Credit"},
-        {"number": "RCT-2415", "date": "07 Dec 2026", "customer": "Mairi Beauty Supplies", "items": 2, "mode": "Bank Transfer", "total": 189952.5, "paid": 189952.5, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2414", "date": "07 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 108000, "paid": 108000, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2413", "date": "06 Dec 2026", "customer": "Gombe Glow Cosmetics", "items": 2, "mode": "Credit / On Account", "total": 1818000, "paid": 1009000, "owing": 809000, "status": "part-paid", "status_label": "Part-paid"},
-        {"number": "RCT-2412", "date": "06 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "POS", "total": 78200, "paid": 78200, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2411", "date": "05 Dec 2026", "customer": "Bama Beauty Lounge", "items": 3, "mode": "Credit / On Account", "total": 1048600, "paid": 0, "owing": 1048600, "status": "credit", "status_label": "Credit"},
-        {"number": "RCT-2410", "date": "04 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 123000, "paid": 123000, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2409", "date": "02 Dec 2026", "customer": "Zainab Beauty Studio", "items": 2, "mode": "Credit / On Account", "total": 1128000, "paid": 280000, "owing": 848000, "status": "part-paid", "status_label": "Part-paid"},
-        {"number": "RCT-2408", "date": "01 Dec 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 73600, "paid": 73600, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2407", "date": "29 Nov 2026", "customer": "Gombe Glow Cosmetics", "items": 1, "mode": "Bank Transfer", "total": 253700, "paid": 253700, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2406", "date": "28 Nov 2026", "customer": "Zainab Beauty Studio", "items": 1, "mode": "POS", "total": 21600, "paid": 21600, "owing": 0, "status": "paid", "status_label": "Paid"},
-        {"number": "RCT-2405", "date": "25 Nov 2026", "customer": "Lawan Beauty Mart", "items": 3, "mode": "Credit / On Account", "total": 2200000, "paid": 650000, "owing": 1550000, "status": "part-paid", "status_label": "Part-paid"},
-        {"number": "RCT-2404", "date": "22 Nov 2026", "customer": "Mairi Beauty Supplies", "items": 1, "mode": "Credit / On Account", "total": 602000, "paid": 300000, "owing": 302000, "status": "overdue", "status_label": "Overdue"},
-        {"number": "RCT-2403", "date": "17 Nov 2026", "customer": "Musa Beauty Store", "items": 1, "mode": "Credit / On Account", "total": 980000, "paid": 700000, "owing": 280000, "status": "overdue", "status_label": "Overdue"},
-        {"number": "RCT-2402", "date": "09 Nov 2026", "customer": "Aisha Glow Cosmetics", "items": 2, "mode": "Credit / On Account", "total": 738000, "paid": 0, "owing": 738000, "status": "overdue", "status_label": "Overdue"},
-        {"number": "RCT-2401", "date": "07 Nov 2026", "customer": "Walk-in Customer", "items": 2, "mode": "Cash", "total": 46800, "paid": 46800, "owing": 0, "status": "paid", "status_label": "Paid"},
-    ]
+    db_receipt = ReceiptRecord.query.order_by(ReceiptRecord.id.desc()).all()
+    receipts = []
+    for receipt in db_receipt:
+        receipts.append({
+            "id": receipt.id,
+            "customer": receipt.customer,
+            "paid": receipt.paid,
+            "owing": receipt.owing,
+            "number": receipt.number,
+            "date": receipt.date,
+            "items": receipt.items,
+            "mode": receipt.mode,
+            "total": receipt.total,
+            "status": receipt.status,
+            "status_label": receipt.status_label
+
+        })
+
 
     for receipt in receipts:
         for key in ("total", "paid", "owing"):
