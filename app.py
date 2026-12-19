@@ -1,7 +1,8 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from flask import Flask, jsonify, render_template, request
-import os 
+import os
+import re
 from flask_sqlalchemy import SQLAlchemy
 
 app = Flask(__name__)
@@ -68,6 +69,39 @@ def parse_non_negative_whole_amount(value):
         return None
     return int(amount)
 
+
+def next_receipt_number():
+    highest = 2416
+    for (number,) in db.session.query(ReceiptRecord.number).all():
+        match = re.fullmatch(r"RCT-(\d+)", (number or "").strip(), re.IGNORECASE)
+        if match:
+            highest = max(highest, int(match.group(1)))
+    return f"RCT-{highest + 1}"
+
+
+def parse_due_date(value):
+    value = (value or "").strip()
+    if not value:
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        return None
+
+
+def credit_status_for_due_date(due_date_text):
+    try:
+        due_date = datetime.strptime(due_date_text, "%d %b %Y").date()
+    except (TypeError, ValueError):
+        return "current", "Current"
+
+    today = datetime.now().date()
+    if due_date < today:
+        return "overdue", "Overdue"
+    if (due_date - today).days <= 7:
+        return "soon", "Due Soon"
+    return "current", "Current"
+
 def init_db():
     with app.app_context():
         db.create_all()
@@ -111,112 +145,93 @@ def inject_sidebar_counts():
 @app.route("/dashboard")
 def home():
     todays_date = datetime.now().strftime("%A, %d %B %Y")
+    today = datetime.now().date()
+    receipts = ReceiptRecord.query.all()
+    items = PricebookItem.query.all()
+    accounts = CreditAccount.query.all()
 
-    daily_sales = [
-        95000,
-        120000,
-        110000,
-        145000,
-        160000,
-        130000,
-        175000,
-        155000,
-        190000,
-        140000,
-        210000,
-        185000,
-        205000,
-        225000,
-    ]
-    trend_labels = ["24", "25", "26", "27", "28", "29", "30", "01", "02", "03", "04", "05", "06", "07"]
+    trend_sales = []
+    trend_labels = []
+    for offset in range(13, -1, -1):
+        day = today - timedelta(days=offset)
+        trend_labels.append(day.strftime("%d"))
+        day_total = 0
+        for receipt in receipts:
+            try:
+                receipt_date = datetime.strptime(receipt.date, "%d %b %Y").date()
+            except (TypeError, ValueError):
+                continue
+            if receipt_date == day:
+                day_total += receipt.total
+        trend_sales.append(day_total)
 
-    max_sale = max(daily_sales)
-    count = len(daily_sales)
-    chart_width = 420
-    baseline_y = 122
-    max_bar_height = 102
-    min_bar_height = 10
-
+    chart_width = 560
+    chart_height = 220
+    plot_bottom = 186
+    plot_top = 18
+    max_sale = max(trend_sales or [0])
+    count = len(trend_sales) or 1
     slot_width = chart_width / count
-    gap = 6
-    bar_width = max(6.0, slot_width - gap)
-
+    bar_width = min(26.0, slot_width * 0.58)
     trend_bars = []
-    for i, amount in enumerate(daily_sales):
-        if max_sale == 0:
-            bar_h = min_bar_height
-        else:
-            bar_h = max(min_bar_height, (amount / max_sale) * max_bar_height)
-        x = i * slot_width + (gap / 2)
-        y = baseline_y - bar_h
+    for i, amount in enumerate(trend_sales):
+        bar_h = 0 if max_sale == 0 else max(4.0, (amount / max_sale) * (plot_bottom - plot_top))
         trend_bars.append({
-            "x": round(x, 1),
-            "y": round(y, 1),
+            "x": round(i * slot_width + (slot_width - bar_width) / 2, 1),
+            "y": round(plot_bottom - bar_h, 1),
             "width": round(bar_width, 1),
             "height": round(bar_h, 1),
+            "amount": amount,
         })
 
-    recent_activities = [
-        {
-            "date": "09 Dec 2026",
-            "entry": "Receipt #RCT-1048 · Walk-in Customer",
-            "account": "Cash Drawer",
-            "entry_type": "Receipt",
-            "amount": "₦145,000.00",
-            "status": "paid",
-        },
-        {
-            "date": "09 Dec 2026",
-            "entry": "Musa Beauty Store · Ref #CR-309",
-            "account": "Bank Transfer",
-            "entry_type": "Credit Payment",
-            "amount": "₦250,000.00",
-            "status": "paid",
-        },
-        {
-            "date": "09 Dec 2026",
-            "entry": "Receipt #RCT-1047 · Amina Garba",
-            "account": "Credit Ledger",
-            "entry_type": "Credit Sale",
-            "amount": "₦380,000.00",
-            "status": "credit",
-        },
-        {
-            "date": "07 Dec 2026",
-            "entry": "Bama Beauty Lounge · Due 2 days ago",
-            "account": "Account Office",
-            "entry_type": "Overdue",
-            "amount": "₦520,000.00",
-            "status": "overdue",
-        },
-    ]
+    today_sales = sum(receipt.total for receipt in receipts if receipt.status != "pending" and receipt.date == today.strftime("%d %b %Y"))
+    pending_count = sum(1 for receipt in receipts if receipt.status == "pending")
+    outstanding = sum(account.balance for account in accounts)
+    overdue = sum(account.balance for account in accounts if account.status == "overdue")
+    cash_received = sum(receipt.total for receipt in receipts if receipt.status in ("paid", "paid") and receipt.mode in ("Cash", "cash"))
+    on_credit = sum(receipt.owing for receipt in receipts if receipt.status in ("credit", "overdue"))
+
+    recent_activities = []
+    for receipt in sorted(receipts, key=lambda item: item.id, reverse=True)[:6]:
+        recent_activities.append({
+            "date": receipt.date,
+            "entry": f"Receipt #{receipt.number} · {receipt.customer}",
+            "account": receipt.mode,
+            "entry_type": "Pending" if receipt.status == "pending" else ("Credit Sale" if receipt.owing > 0 else "Receipt"),
+            "amount": f"₦{receipt.total:,.2f}",
+            "status": receipt.status,
+        })
+
+    debtors = []
+    for account in sorted(accounts, key=lambda item: item.balance, reverse=True)[:5]:
+        status_type = account.status if account.status in ("overdue", "soon", "current") else "current"
+        debtors.append({
+            "name": account.customer,
+            "amount": f"{account.balance:,.2f}",
+            "status": account.status_label,
+            "type": status_type,
+        })
 
     return render_template(
         "index.html",
         date=todays_date,
         active_route=request.path,
-        total_receipts="2,257,952.50",
-        receipts_count=3,
-        total_credit_payments="7,535,600.00",
-        debtors_count="7",
-        overdue_credit="1,320,000.00",
-        total_items=6,
-        categories_count="6",
-        daily_sales_change="12",
-        daily_credit_change="4",
-        daily_catalog_change="2",
-        cash_received="297,952.00",
-        on_credit="1,960,000.00",
+        total_receipts=f"{today_sales:,.2f}",
+        receipts_count=sum(1 for receipt in receipts if receipt.status != "pending" and receipt.date == today.strftime("%d %b %Y")),
+        total_credit_payments=f"{outstanding:,.2f}",
+        debtors_count=sum(1 for account in accounts if account.balance > 0),
+        overdue_credit=f"{overdue:,.2f}",
+        total_items=len(items),
+        categories_count=len({item.category for item in items}),
+        daily_sales_change=pending_count,
+        daily_credit_change=len([account for account in accounts if account.status == "overdue"]),
+        daily_catalog_change=len(items),
+        cash_received=f"{cash_received:,.2f}",
+        on_credit=f"{on_credit:,.2f}",
         peak_sale=f"{max_sale:,}.00",
         trend_bars=trend_bars,
         trend_labels=trend_labels,
-        debtors=[
-            {"name": "Musa Beauty Store", "amount": "2,240,000.00", "status": "Overdue", "type": "overdue"},
-            {"name": "Lawan Beauty Mart", "amount": "1,550,000.00", "status": "Current", "type": "current"},
-            {"name": "Bama Beauty Lounge", "amount": "1,048,600.00", "status": "Due Soon", "type": "soon"},
-            {"name": "Zainab Beauty Studio", "amount": "848,000.00", "status": "Due Soon", "type": "soon"},
-            {"name": "Gombe Glow Cosmetics", "amount": "809,000.00", "status": "Current", "type": "current"},
-        ],
+        debtors=debtors,
         recent_activities=recent_activities,
     )
 
@@ -419,22 +434,175 @@ def sales_archives():
         paid_count=sum(1 for receipt in receipts if receipt["status"] == "paid"),
         unpaid_count=sum(1 for receipt in receipts if receipt["owing"] > 0),
         overdue_count=sum(1 for receipt in receipts if receipt["status"] == "overdue"),
+        pending_count=sum(1 for receipt in receipts if receipt["status"] == "pending"),
         total_sales=f"{sum(receipt['total'] for receipt in receipts):,.2f}",
     )
 
 
-@app.route("/receipt")
+@app.route("/receipt", methods = ["GET", "POST"])
 def write_receipt():
+    if request.method == "POST":
+        data = request.get_json(silent = True)
+        if not isinstance(data, dict):
+            return jsonify({"ok": False, "error": "A JSON object is required"}), 400
+        customer = (data.get("customer") or "").strip() or "Walk-in Customer"
+
+        mode = (data.get("mode") or "").strip() or "Cash"
+
+        raw_items = data.get("items")
+        if raw_items in (None, ""):
+            raw_items = 1
+        items = parse_non_negative_whole_amount(raw_items)
+        if items is None or items <1:
+            return jsonify({"ok": False, "error": "items must b a whole number of at leas 1"}), 400
+
+        total = parse_non_negative_whole_amount(data.get("total"))
+        if total is None or total <=0:
+            return jsonify({"ok": False, "error": "Total must be a positive whole number"}),400
+
+        raw_paid = data.get("paid")
+        if raw_paid in (None, ""):
+            paid = total
+        else:
+            paid = parse_non_negative_whole_amount(raw_paid)
+            if paid is None or paid > total:
+                return jsonify({"ok": False, "error": "paid must b whole number not greatrt than total"}),400
+
+        owing = total - paid
+        submit_action = (data.get("submit_action") or "").strip()
+        if submit_action == "send_for_confirmation":
+            status = "pending"
+            status_label = "Pending Confirmation"
+            paid = 0
+            owing = total
+        elif owing > 0:
+            status = "credit"
+            status_label ="Credit"
+        else:
+            status = "paid"
+            status_label = "Paid"
+
+        phone = (data.get("phone") or "").strip()
+        due_date_value = parse_due_date(data.get("due_date"))
+        if owing > 0 and submit_action != "send_for_confirmation":
+            if due_date_value is None:
+                due_date_value = datetime.now() + timedelta(days=30)
+            due_date_text = due_date_value.strftime("%d %b %Y")
+
+            account = CreditAccount.query.filter(db.func.lower(CreditAccount.customer) == customer.lower()).first()
+            if account is None:
+                account = CreditAccount(
+                    customer=customer,
+                    company=customer,
+                    phone=phone or "Not provided",
+                    taken=0,
+                    paid=0,
+                    balance=0,
+                    due_date=due_date_text,
+                )
+                db.session.add(account)
+                db.session.flush()
+
+            account.taken += total
+            account.paid += paid
+            account.balance += owing
+            account.due_date = due_date_text
+            account.status, account.status_label = credit_status_for_due_date(due_date_text)
+            account.due_label = account.status_label
+            if phone:
+                account.phone = phone
+
+        next_num = next_receipt_number()
+        receipt = ReceiptRecord(
+            number = next_num,
+            date = datetime.now().strftime("%d %b %Y"),
+            items = items,
+            mode = mode,
+            total = total,
+            paid = paid,
+            owing = owing,
+            status = status,
+            status_label = status_label,
+            customer = customer
+        )
+
+        db.session.add(receipt)
+        db.session.commit()
+
+        return jsonify({
+            "ok": True,
+            "id": receipt.id,
+            "number": receipt.number,
+            "owing": receipt.owing,
+            "status": receipt.status,
+            "status_label": receipt.status_label,
+        }),201
+
     now = datetime.now()
     return render_template(
         "receipt.html",
         date=now.strftime("%A, %d %B %Y"),
         active_route=request.path,
-        receipt_no="RCT-2417",
+        receipt_no=next_receipt_number(),
         iso_date=now.date().isoformat(),
         display_date=now.strftime("%d %b %Y"),
     )
 
+@app.route("/receipt/<int:receipt_id>/confirmation", methods=["POST"])
+def confirm_receipt(receipt_id):
+    receipt = ReceiptRecord.query.get_or_404(receipt_id)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "A JSON object is required"}), 400
+
+    action = (data.get("action") or "").strip()
+    if action == "keep_pending":
+        receipt.status = "pending"
+        receipt.status_label = "Pending Confirmation"
+        db.session.commit()
+        return jsonify({"ok": True, "id": receipt.id, "status": receipt.status, "status_label": receipt.status_label}), 200
+
+    if action not in ("issue", "paid"):
+        return jsonify({"ok": False, "error": "Action must be 'issue', 'paid', or 'keep_pending'"}), 400
+
+    if action == "paid":
+        receipt.paid = receipt.total
+        receipt.owing = 0
+        receipt.status = "paid"
+        receipt.status_label = "Paid"
+    else:
+        receipt.status = "credit" if receipt.owing > 0 else "paid"
+        receipt.status_label = "Credit" if receipt.owing > 0 else "Paid"
+
+    if receipt.owing > 0:
+        due_date_text = (datetime.now() + timedelta(days=30)).strftime("%d %b %Y")
+        account = CreditAccount.query.filter(db.func.lower(CreditAccount.customer) == receipt.customer.lower()).first()
+        if account is None:
+            account = CreditAccount(
+                customer=receipt.customer,
+                company=receipt.customer,
+                phone="Not provided",
+                taken=0,
+                paid=0,
+                balance=0,
+                due_date=due_date_text,
+            )
+            db.session.add(account)
+            db.session.flush()
+        account.taken += receipt.total
+        account.paid += receipt.paid
+        account.balance += receipt.owing
+        account.status, account.status_label = credit_status_for_due_date(account.due_date)
+        account.due_label = account.status_label
+
+    db.session.commit()
+    return jsonify({
+        "ok": True,
+        "id": receipt.id,
+        "status": receipt.status,
+        "status_label": receipt.status_label,
+        "owing": receipt.owing,
+    }), 200
 
 if __name__ == "__main__":
     init_db()

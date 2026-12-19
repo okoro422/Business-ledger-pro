@@ -54,6 +54,7 @@
                             <button type="button" class="filter-pill" data-archive-filter="paid">Paid <span>{{ paid_count }}</span></button>
                             <button type="button" class="filter-pill" data-archive-filter="unpaid">Credit / Unpaid <span>{{ unpaid_count }}</span></button>
                             <button type="button" class="filter-pill" data-archive-filter="overdue">Overdue <span>{{ overdue_count }}</span></button>
+                            <button type="button" class="filter-pill" data-archive-filter="pending">Pending Confirmation <span>{{ pending_count }}</span></button>
                         </div>
                         <button type="button" class="btn btn-secondary archive-export-button" id="export-archive">Export view</button>
                     </div>
@@ -86,7 +87,17 @@
                                     <td class="number-cell paid-cell">{{ receipt.paid_display }}</td>
                                     <td class="number-cell {% if receipt.owing %}balance-cell balance-cell--{{ receipt.status }}{% else %}muted-cell{% endif %}">{{ receipt.owing_display if receipt.owing else "—" }}</td>
                                     <td><span class="ledger-status ledger-status--{{ receipt.status }}">{{ receipt.status_label }}</span></td>
-                                    <td><button type="button" class="archive-reprint-button" data-receipt="{{ receipt.number }}">Reprint</button></td>
+                                    <td>
+                                        {% if receipt.status == "pending" %}
+                                        <div class="confirmation-actions" data-confirmation-id="{{ receipt.id }}">
+                                            <button type="button" class="archive-reprint-button" data-confirm-action="issue">Issue Invoice</button>
+                                            <button type="button" class="archive-reprint-button" data-confirm-action="paid">Paid</button>
+                                            <button type="button" class="archive-reprint-button" data-confirm-action="keep_pending">No Agreement</button>
+                                        </div>
+                                        {% else %}
+                                        <button type="button" class="archive-reprint-button" data-receipt="{{ receipt.number }}">Reprint</button>
+                                        {% endif %}
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -149,6 +160,26 @@
         link.click();
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      });
+
+      document.querySelectorAll("[data-confirm-action]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const container = button.closest("[data-confirmation-id]");
+          button.disabled = true;
+          try {
+            const response = await fetch(`/receipt/${container.dataset.confirmationId}/confirmation`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: button.dataset.confirmAction }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.ok) throw new Error(result.error || "Could not update confirmation.");
+            window.location.reload();
+          } catch (error) {
+            window.alert(error instanceof Error ? error.message : "Could not update confirmation.");
+            button.disabled = false;
+          }
+        });
       });
     </script>
     <script src="/static/navigation.js"></script>

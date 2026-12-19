@@ -108,11 +108,12 @@
     <h3>SALES TREND</h3>
     <span class="panel-badge">Last 14 days · peak ₦{{ peak_sale }}</span>
   </div>
-  <div class="chart-box">
-    <svg class="trend-svg" viewBox="0 0 420 140" role="img" aria-label="14-day sales bar chart">
-      <line class="grid-line" x1="0" y1="22" x2="420" y2="22" />
-      <line class="grid-line" x1="0" y1="72" x2="420" y2="72" />
-      <line class="grid-line" x1="0" y1="122" x2="420" y2="122" />
+  <div class="chart-box professional-chart">
+    <svg class="trend-svg" viewBox="0 0 560 220" role="img" aria-label="14-day sales bar chart">
+      <line class="grid-line" x1="0" y1="18" x2="560" y2="18" />
+      <line class="grid-line" x1="0" y1="74" x2="560" y2="74" />
+      <line class="grid-line" x1="0" y1="130" x2="560" y2="130" />
+      <line class="grid-line" x1="0" y1="186" x2="560" y2="186" />
       {% for bar in trend_bars %}
       <rect
         class="trend-bar"
