@@ -20,6 +20,7 @@
                 <li class="sidebar-item"><a href="/receipt" class="sidebar-link {% if active_route == '/receipt' %}active{% endif %}">Write Receipt</a></li>
                 <li class="sidebar-item"><a href="/credit" class="sidebar-link {% if active_route == '/credit' %}active{% endif %}"><span>Credit &amp; Debtors book</span><span class="nav-badge">{{ sidebar_credit_count }}</span></a></li>
                 <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link active" aria-current="page"><span>Sales &amp; Receipt Archives</span><span class="nav-badge">{{ sidebar_receipt_count }}</span></a></li>
+                <li class="sidebar-item"><a href="/create-account" class="sidebar-link">Create Account</a></li>
             </ul>
             <div class="aside-bottom">
                 <p class="company-name">AO</p>
@@ -56,7 +57,6 @@
                             <button type="button" class="filter-pill" data-archive-filter="overdue">Overdue <span>{{ overdue_count }}</span></button>
                             <button type="button" class="filter-pill" data-archive-filter="pending">Pending Confirmation <span>{{ pending_count }}</span></button>
                         </div>
-                        <button type="button" class="btn btn-secondary archive-export-button" id="export-archive">Export view</button>
                     </div>
 
                     <div class="ledger-table-scroll archive-table-scroll">
@@ -95,7 +95,7 @@
                                             <button type="button" class="archive-reprint-button" data-confirm-action="keep_pending">No Agreement</button>
                                         </div>
                                         {% else %}
-                                        <button type="button" class="archive-reprint-button" data-receipt="{{ receipt.number }}">Reprint</button>
+                                        <button type="button" class="archive-reprint-button" data-print-invoice="{{ receipt.number }}">Print Invoice</button>
                                         {% endif %}
                                     </td>
                                 </tr>
@@ -144,22 +144,23 @@
         });
       });
 
-      document.getElementById("export-archive").addEventListener("click", () => {
-        const visibleRows = archiveRows.filter((row) => !row.hidden);
-        const lines = [["Receipt #", "Date", "Customer", "Items", "Mode", "Total", "Paid", "Owing", "Status"]];
-        visibleRows.forEach((row) => {
-          lines.push(Array.from(row.cells).slice(0, 9).map((cell) => cell.textContent.trim()));
+      document.querySelectorAll("[data-print-invoice]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const row = button.closest("tr");
+          const cells = row.querySelectorAll("td");
+          const printWindow = window.open("", "_blank", "width=900,height=700");
+          if (!printWindow) return;
+          printWindow.document.write(`<!doctype html><html><head><title>Invoice ${cells[0].textContent}</title><style>
+            body{font-family:Arial,sans-serif;color:#172033;padding:48px}.invoice-head{display:flex;justify-content:space-between;border-bottom:2px solid #172033;padding-bottom:20px}h1{margin:0}.meta{margin:30px 0}table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #ddd;text-align:left}.amount{text-align:right}.total{font-size:20px;font-weight:bold}
+          </style></head><body><div class="invoice-head"><div><strong>Bizledger Pro</strong><br>Operations and Accounts</div><h1>INVOICE</h1></div>
+          <div class="meta"><strong>${cells[0].textContent}</strong><br>${cells[1].textContent}<br>${cells[2].textContent}</div>
+          <table><thead><tr><th>Receipt</th><th>Items</th><th>Mode</th><th class="amount">Total</th><th class="amount">Paid</th><th class="amount">Owing</th></tr></thead>
+          <tbody><tr><td>${cells[0].textContent}</td><td>${cells[3].textContent}</td><td>${cells[4].textContent}</td><td class="amount">₦${cells[5].textContent}</td><td class="amount">₦${cells[6].textContent}</td><td class="amount">${cells[7].textContent === "—" ? "—" : "₦" + cells[7].textContent}</td></tr></tbody></table>
+          <p class="total">Total: ₦${cells[5].textContent}</p></body></html>`);
+          printWindow.document.close();
+          printWindow.focus();
+          printWindow.setTimeout(() => printWindow.print(), 250);
         });
-        const csv = lines.map((line) => line.map((value) => `"${value.replace(/"/g, '""')}"`).join(",")).join("\r\n");
-        const file = new Blob([csv], { type: "text/csv;charset=utf-8" });
-        const link = document.createElement("a");
-        const downloadUrl = URL.createObjectURL(file);
-        link.href = downloadUrl;
-        link.download = "sales-receipt-archive.csv";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
       });
 
       document.querySelectorAll("[data-confirm-action]").forEach((button) => {

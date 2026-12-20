@@ -346,6 +346,8 @@ def credit_book():
         due_soon_count=sum(1 for account in accounts if account["status"] == "soon"),
         current_count=sum(1 for account in accounts if account["status"] == "current"),
     )
+
+
 @app.route("/credit/<int:account_id>/payment", methods=["POST"])
 def update_credit_payment(account_id):
     acct = CreditAccount.query.get_or_404(account_id)
@@ -386,6 +388,27 @@ def update_credit_payment(account_id):
     else:
         return jsonify({"ok": False, "error": "Action must be 'mark-paid' or 'unpay'"}), 400
 
+    if action == "mark-paid":
+        for receipt in ReceiptRecord.query.filter(
+            db.func.lower(ReceiptRecord.customer) == acct.customer.lower(),
+            ReceiptRecord.owing > 0,
+        ).all():
+            if receipt.status in ("credit", "overdue", "pending"):
+                receipt.paid = receipt.total
+                receipt.owing = 0
+                receipt.status = "paid"
+                receipt.status_label = "Paid"
+    elif action == "unpay":
+        for receipt in ReceiptRecord.query.filter(
+            db.func.lower(ReceiptRecord.customer) == acct.customer.lower(),
+            ReceiptRecord.status == "paid",
+        ).all():
+            if receipt.mode.lower() not in ("cash", "bank transfer", "pos"):
+                receipt.paid = 0
+                receipt.owing = receipt.total
+                receipt.status = "credit"
+                receipt.status_label = "Credit"
+
     db.session.commit()
     return jsonify({
         "ok": True,
@@ -397,6 +420,15 @@ def update_credit_payment(account_id):
         "due_label": acct.due_label,
         "can_unpay": action == "mark-paid",
     })
+
+
+@app.route("/create-account")
+def create_account():
+    return render_template(
+        "create_account.html",
+        date=datetime.now().strftime("%A, %d %B %Y"),
+        active_route=request.path,
+    )
 
 
 @app.route("/sales-archives")
@@ -539,6 +571,7 @@ def write_receipt():
         }),201
 
     now = datetime.now()
+    pricebook_items = PricebookItem.query.order_by(PricebookItem.name.asc()).all()
     return render_template(
         "receipt.html",
         date=now.strftime("%A, %d %B %Y"),
@@ -546,6 +579,12 @@ def write_receipt():
         receipt_no=next_receipt_number(),
         iso_date=now.date().isoformat(),
         display_date=now.strftime("%d %b %Y"),
+        pricebook_items=[{
+            "id": item.id,
+            "name": item.name,
+            "unit": item.unit,
+            "price": item.price_raw,
+        } for item in pricebook_items],
     )
 
 @app.route("/receipt/<int:receipt_id>/confirmation", methods=["POST"])

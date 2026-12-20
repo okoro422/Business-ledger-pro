@@ -20,6 +20,7 @@
                 <li class="sidebar-item"><a href="/receipt" class="sidebar-link {% if active_route == '/receipt' %}active{% endif %}">Write Receipt</a></li>
                 <li class="sidebar-item"><a href="/credit" class="sidebar-link active" aria-current="page"><span>Credit &amp; Debtors book</span><span class="nav-badge">{{ sidebar_credit_count }}</span></a></li>
                 <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link {% if active_route == '/sales-archives' %}active{% endif %}"><span>Sales &amp; Receipt Archives</span><span class="nav-badge">{{ sidebar_receipt_count }}</span></a></li>
+                <li class="sidebar-item"><a href="/create-account" class="sidebar-link">Create Account</a></li>
             </ul>
             <div class="aside-bottom">
                 <p class="company-name">AO</p>
@@ -71,6 +72,9 @@
                         <span class="sr-only">Search customers</span>
                         <input type="search" id="credit-search" class="search-input" placeholder="Search customer, company or phone">
                     </label>
+                    <button type="button" class="btn btn-primary" id="open-create-account">
+                        <span aria-hidden="true">＋</span> Create account
+                    </button>
                     <div class="ledger-filter-pills" role="group" aria-label="Filter credit accounts">
                         <button type="button" class="filter-pill is-active" data-credit-filter="all">All accounts <span>{{ accounts | length }}</span></button>
                         <button type="button" class="filter-pill" data-credit-filter="overdue">Overdue <span>{{ overdue_count }}</span></button>
@@ -126,6 +130,47 @@
                 </div>
             </section>
         </main>
+
+        <div class="account-modal-backdrop" id="account-modal" hidden>
+            <section class="account-modal" role="dialog" aria-modal="true" aria-labelledby="create-account-title">
+                <header class="account-modal-head">
+                    <div>
+                        <p class="account-modal-eyebrow">Customer ledger</p>
+                        <h2 id="create-account-title">Create customer account</h2>
+                    </div>
+                    <button type="button" class="icon-button" id="close-create-account" aria-label="Close">×</button>
+                </header>
+                <form id="create-account-form" class="account-form">
+                    <div class="account-form-grid">
+                        <div class="field-group">
+                            <label for="account-customer">Customer name *</label>
+                            <input id="account-customer" name="customer" class="search-input" required autocomplete="organization">
+                        </div>
+                        <div class="field-group">
+                            <label for="account-company">Company</label>
+                            <input id="account-company" name="company" class="search-input" autocomplete="organization">
+                        </div>
+                        <div class="field-group">
+                            <label for="account-phone">Phone</label>
+                            <input id="account-phone" name="phone" class="search-input" autocomplete="tel">
+                        </div>
+                        <div class="field-group">
+                            <label for="account-due-date">Payment due date</label>
+                            <input id="account-due-date" name="due_date" type="date" class="search-input">
+                        </div>
+                        <div class="field-group account-form-full">
+                            <label for="account-opening-balance">Opening balance (₦)</label>
+                            <input id="account-opening-balance" name="opening_balance" type="number" min="0" step="1" value="0" class="search-input">
+                        </div>
+                    </div>
+                    <p class="inline-feedback" id="create-account-error" role="alert" hidden></p>
+                    <footer class="account-modal-actions">
+                        <button type="button" class="btn btn-secondary" id="cancel-create-account">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Create account</button>
+                    </footer>
+                </form>
+            </section>
+        </div>
     </div>
     <script>
       const creditSearch = document.getElementById("credit-search");
@@ -258,6 +303,52 @@
           filterCreditAccounts();
         });
       });
+
+      const accountModal = document.getElementById("account-modal");
+      const createAccountForm = document.getElementById("create-account-form");
+      const createAccountError = document.getElementById("create-account-error");
+
+      function setAccountModalOpen(isOpen) {
+        accountModal.hidden = !isOpen;
+        document.body.classList.toggle("account-modal-open", isOpen);
+        if (isOpen) document.getElementById("account-customer").focus();
+      }
+
+      document.getElementById("open-create-account").addEventListener("click", () => {
+        window.location.href = "/create-account";
+      });
+      document.getElementById("close-create-account").addEventListener("click", () => setAccountModalOpen(false));
+      document.getElementById("cancel-create-account").addEventListener("click", () => setAccountModalOpen(false));
+      accountModal.addEventListener("click", (event) => {
+        if (event.target === accountModal) setAccountModalOpen(false);
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !accountModal.hidden) setAccountModalOpen(false);
+      });
+
+      createAccountForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const submitButton = createAccountForm.querySelector('[type="submit"]');
+        submitButton.disabled = true;
+        createAccountError.hidden = true;
+        const payload = Object.fromEntries(new FormData(createAccountForm).entries());
+        try {
+          const response = await fetch("/credit/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const result = await response.json();
+          if (!response.ok || !result.ok) throw new Error(result.error || "Could not create account.");
+          window.location.reload();
+        } catch (error) {
+          createAccountError.textContent = error instanceof Error ? error.message : "Could not create account.";
+          createAccountError.hidden = false;
+        } finally {
+          submitButton.disabled = false;
+        }
+      });
+
       filterCreditAccounts();
     </script>
     <script src="/static/navigation.js"></script>

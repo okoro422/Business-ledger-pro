@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account | Bizledger Pro</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="primary-sidebar" aria-label="Primary navigation">
+        <div class="sidebar-header">
+            <p class="brand-title">Bizledger pro</p>
+            <p class="brand-sub">OPERATIONS AND ACCOUNTS</p>
+        </div>
+        <p class="module">ledger modules</p>
+        <ul class="sidebar-list">
+            <li class="sidebar-item"><a href="/dashboard" class="sidebar-link">Executive Dashboard</a></li>
+            <li class="sidebar-item"><a href="/pricebook" class="sidebar-link">Price book</a></li>
+            <li class="sidebar-item"><a href="/receipt" class="sidebar-link">Write Receipt</a></li>
+            <li class="sidebar-item"><a href="/credit" class="sidebar-link"><span>Credit &amp; Debtors book</span><span class="nav-badge">{{ sidebar_credit_count }}</span></a></li>
+            <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link"><span>Sales &amp; Receipt Archives</span><span class="nav-badge">{{ sidebar_receipt_count }}</span></a></li>
+            <li class="sidebar-item"><a href="/create-account" class="sidebar-link active" aria-current="page">Create Account</a></li>
+        </ul>
+        <div class="aside-bottom">
+            <p class="company-name">AO</p>
+            <div class="rank-container"><h4>Account Office</h4><p class="place">Kano, Nigeria</p></div>
+        </div>
+    </aside>
+    <button type="button" class="sidebar-backdrop" aria-label="Close navigation" tabindex="-1"></button>
+
+    <main class="main-content">
+        <nav class="topbar">
+            <header class="page-header">
+                <button type="button" class="mobile-menu-toggle" aria-label="Open navigation" aria-controls="primary-sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+                <div class="project-name"><h2>Create Account</h2><p>Add a customer or staff account</p></div>
+                <span id="today-date">{{ date }}</span>
+            </header>
+        </nav>
+
+        <section class="create-account-page">
+            <article class="panel-card create-account-card">
+                <header class="create-account-card-head">
+                    <div>
+                        <p class="account-modal-eyebrow">Account setup</p>
+                        <h3>New account details</h3>
+                        <p>Frontend ready for backend integration.</p>
+                    </div>
+                </header>
+                <form id="create-account-page-form" class="account-form">
+                    <div class="account-form-grid">
+                        <div class="field-group"><label for="account-name">Account name *</label><input id="account-name" name="name" class="search-input" required></div>
+                        <div class="field-group"><label for="account-email">Email address *</label><input id="account-email" name="email" type="email" class="search-input" required></div>
+                        <div class="field-group"><label for="account-phone">Phone number</label><input id="account-phone" name="phone" type="tel" class="search-input"></div>
+                        <div class="field-group"><label for="account-role">Account role *</label><select id="account-role" name="role" class="search-input" required><option value="">Select role</option><option>Administrator</option><option>Account Officer</option><option>Sales Officer</option><option>Customer</option></select></div>
+                        <div class="field-group account-form-full"><label for="account-address">Address</label><textarea id="account-address" name="address" class="search-input" rows="3"></textarea></div>
+                    </div>
+                    <p id="create-account-status" class="kpi-meta" role="status" aria-live="polite"></p>
+                    <footer class="account-modal-actions">
+                        <button type="reset" class="btn btn-secondary">Clear</button>
+                        <button type="submit" class="btn btn-primary">Create account</button>
+                    </footer>
+                </form>
+            </article>
+        </section>
+    </main>
+</div>
+<script>
+  document.getElementById("create-account-page-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    document.getElementById("create-account-status").textContent = "Account form is ready for backend submission.";
+  });
+</script>
+<script src="/static/navigation.js"></script>
+</body>
+</html>

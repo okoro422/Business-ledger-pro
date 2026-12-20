@@ -30,6 +30,7 @@
                 <li class="sidebar-item">
                     <a href="/sales-archives" class="sidebar-link {% if active_route == '/sales-archives' %}active{% endif %}" {% if active_route == '/sales-archives' %}aria-current="page"{% endif %}><span>Sales &amp; Receipt Archives</span><span class="nav-badge">{{ sidebar_receipt_count }}</span></a>
                 </li>
+                <li class="sidebar-item"><a href="/create-account" class="sidebar-link {% if active_route == '/create-account' %}active{% endif %}">Create Account</a></li>
             </ul>
             <div class="aside-bottom">
                 <p class="company-name">AO</p>
@@ -56,9 +57,21 @@
             </nav>
 
             <section class="receipt-page-section" aria-label="Create receipt">
+                <datalist id="pricebook-products">
+                    {% for item in pricebook_items %}
+                    <option value="{{ item.name }}" data-unit="{{ item.unit }}" data-price="{{ item.price }}"></option>
+                    {% endfor %}
+                </datalist>
                 <div class="receipt-draft-toolbar" aria-label="Customer drafts">
                     <div class="receipt-draft-tabs" id="receipt-draft-tabs"></div>
-                    <button type="button" class="btn btn-secondary btn-compact" id="new-customer-draft">New Customer</button>
+                    <label class="receipt-draft-mobile">
+                        <span class="sr-only">Open customers</span>
+                        <select id="receipt-draft-select" aria-label="Open customers"></select>
+                    </label>
+                    <button type="button" class="receipt-draft-remove-mobile" id="remove-active-draft" aria-label="Remove selected customer" title="Remove selected customer">×</button>
+                    <button type="button" class="btn btn-secondary btn-compact" id="new-customer-draft">
+                        <span aria-hidden="true">＋</span> New Customer
+                    </button>
                 </div>
                 <form id="receipt-form">
                     <article class="panel-card receipt-details-card">
@@ -140,7 +153,7 @@
                                         <td class="receipt-row-number">1</td>
                                         <td><input class="receipt-cell-input item-name" aria-label="Item name, row 1" placeholder="Type to search the Price Book..." autocomplete="off"></td>
                                         <td><input class="receipt-cell-input item-unit" aria-label="Unit, row 1" placeholder="Unit"></td>
-                                        <td><input class="receipt-cell-input item-quantity" aria-label="Quantity, row 1" type="number" min="0" step="any" value="0"></td>
+                                        <td><input class="receipt-cell-input item-quantity" aria-label="Quantity, row 1" type="number" min="0" step="any" value="1"></td>
                                         <td><input class="receipt-cell-input item-price" aria-label="Unit price in naira, row 1" type="number" min="0" step="0.01" value="0"></td>
                                         <td><input class="receipt-cell-input item-discount" aria-label="Discount percent, row 1" type="number" min="0" max="100" step="0.01" value="0"></td>
                                         <td class="receipt-line-amount">0.00</td>
@@ -180,10 +193,6 @@
 
                     <div class="receipt-action-buttons">
                         <button type="reset" class="btn btn-secondary" id="discard-receipt">Discard</button>
-                        <label class="receipt-print-option">
-                            <input type="checkbox" id="print-invoice" checked>
-                            <span>Print draft before sending</span>
-                        </label>
                         <button type="button" class="btn btn-primary" id="issue-receipt">Send for Payment Confirmation · ₦<span id="issue-total">0.00</span></button>
                     </div>
                     <p class="kpi-meta" id="receipt-feedback" role="status" aria-live="polite"></p>
@@ -288,12 +297,21 @@
         row.className = "receipt-item-row";
         row.innerHTML = `
           <td class="receipt-row-number"></td>
-          <td><input class="receipt-cell-input item-name" aria-label="Item name" placeholder="Type to search the Price Book..." autocomplete="off"></td>
+          <td><input class="receipt-cell-input item-name" aria-label="Item name" placeholder="Type to search the Price Book..." autocomplete="off" list="pricebook-products"></td>
           <td><input class="receipt-cell-input item-unit" aria-label="Unit" placeholder="Unit"></td>
-          <td><input class="receipt-cell-input item-quantity" aria-label="Quantity" type="number" min="0" step="any" value="0"></td>
+          <td><input class="receipt-cell-input item-quantity" aria-label="Quantity" type="number" min="0" step="any" value="1"></td>
           <td><input class="receipt-cell-input item-price" aria-label="Unit price in naira" type="number" min="0" step="0.01" value="0"></td>
           <td><input class="receipt-cell-input item-discount" aria-label="Discount percent" type="number" min="0" max="100" step="0.01" value="0"></td>
           <td class="receipt-line-amount">0.00</td>`;
+        const nameInput = row.querySelector(".item-name");
+        nameInput.addEventListener("input", () => {
+          const option = Array.from(document.querySelectorAll("#pricebook-products option"))
+            .find((item) => item.value.toLowerCase() === nameInput.value.trim().toLowerCase());
+          if (!option) return;
+          row.querySelector(".item-unit").value = option.dataset.unit || "";
+          row.querySelector(".item-price").value = option.dataset.price || "0";
+          updateReceipt();
+        });
         itemsBody.appendChild(row);
         updateReceipt();
         return row;
@@ -564,13 +582,7 @@
               `Sent <strong>${data.number}</strong> for payment confirmation. ` +
               `<a href="/sales-archives">View pending confirmations</a>`;
           }
-          openLiveReceipt(event);
-          if (document.getElementById("print-invoice").checked) {
-            window.setTimeout(() => window.print(), 250);
-            window.setTimeout(() => startNewCustomerDraft(false), 1200);
-          } else {
-            window.setTimeout(() => startNewCustomerDraft(false), 0);
-          }
+          window.setTimeout(() => completeActiveDraft(), 0);
         } catch (err) {
           if (receiptFeedback) {
             receiptFeedback.textContent = "Network error while issuing receipt.";
@@ -601,7 +613,6 @@
           vat: vatInput.checked,
           paid: paidInput.value,
           paidAmountWasEdited,
-          printInvoice: document.getElementById("print-invoice").checked,
           rows: Array.from(itemsBody.querySelectorAll(".receipt-item-row")).map((row) => ({
             name: row.querySelector(".item-name").value,
             unit: row.querySelector(".item-unit").value,
@@ -638,8 +649,6 @@
         vatInput.checked = Boolean(snapshot.vat);
         paidInput.value = snapshot.paid || "0";
         paidAmountWasEdited = Boolean(snapshot.paidAmountWasEdited);
-        document.getElementById("print-invoice").checked = snapshot.printInvoice !== false;
-
         const paymentMode = snapshot.paymentMode || "Cash";
         receiptForm.querySelectorAll('input[name="payment_type"]').forEach((radio) => {
           radio.checked = radio.value === paymentMode;
@@ -654,7 +663,7 @@
           const row = createItemRow();
           row.querySelector(".item-name").value = rowData.name || "";
           row.querySelector(".item-unit").value = rowData.unit || "";
-          row.querySelector(".item-quantity").value = rowData.quantity ?? "0";
+          row.querySelector(".item-quantity").value = rowData.quantity ?? "1";
           row.querySelector(".item-price").value = rowData.price ?? "0";
           row.querySelector(".item-discount").value = rowData.discount ?? "0";
         });
@@ -664,12 +673,16 @@
 
       function renderDraftTabs() {
         const tabs = document.getElementById("receipt-draft-tabs");
+        const select = document.getElementById("receipt-draft-select");
         tabs.replaceChildren();
+        select.replaceChildren();
         receiptDrafts.forEach((draft) => {
+          const shell = document.createElement("div");
+          shell.className = "receipt-draft-tab-shell";
           const button = document.createElement("button");
           button.type = "button";
           button.className = `receipt-draft-tab${draft.id === activeDraftId ? " is-active" : ""}`;
-          button.textContent = draft.name || "New customer";
+          button.innerHTML = `<span aria-hidden="true">👤</span> ${draft.name || "New customer"}`;
           button.addEventListener("click", () => {
             if (draft.id === activeDraftId) return;
             saveActiveDraft(false);
@@ -677,8 +690,60 @@
             restoreDraft(draft);
             renderDraftTabs();
           });
-          tabs.appendChild(button);
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "receipt-draft-remove";
+          remove.setAttribute("aria-label", `Remove ${draft.name || "customer draft"}`);
+          remove.textContent = "×";
+          remove.addEventListener("click", () => removeDraft(draft.id));
+          shell.append(button, remove);
+          tabs.appendChild(shell);
+
+          const option = document.createElement("option");
+          option.value = draft.id;
+          option.textContent = draft.name || "New customer";
+          option.selected = draft.id === activeDraftId;
+          select.appendChild(option);
         });
+        select.value = activeDraftId || "";
+      }
+
+      function removeDraft(draftId) {
+        if (receiptDrafts.length === 1) {
+          receiptDrafts[0] = { id: makeDraftId(), name: "New customer", snapshot: null };
+          activeDraftId = receiptDrafts[0].id;
+        } else {
+          receiptDrafts = receiptDrafts.filter((draft) => draft.id !== draftId);
+          if (activeDraftId === draftId) activeDraftId = receiptDrafts[0].id;
+        }
+        persistDrafts();
+        const active = receiptDrafts.find((draft) => draft.id === activeDraftId);
+        if (active) restoreDraft(active);
+        renderDraftTabs();
+      }
+
+      document.getElementById("remove-active-draft").addEventListener("click", () => removeDraft(activeDraftId));
+
+      document.getElementById("receipt-draft-select").addEventListener("change", (event) => {
+        if (event.target.value === activeDraftId) return;
+        saveActiveDraft(false);
+        activeDraftId = event.target.value;
+        const draft = receiptDrafts.find((item) => item.id === activeDraftId);
+        if (draft) restoreDraft(draft);
+        renderDraftTabs();
+      });
+
+      function completeActiveDraft() {
+        receiptDrafts = receiptDrafts.filter((draft) => draft.id !== activeDraftId);
+        if (!receiptDrafts.length) {
+          const id = makeDraftId();
+          receiptDrafts = [{ id, name: "New customer", snapshot: null }];
+        }
+        activeDraftId = receiptDrafts[0].id;
+        persistDrafts();
+        restoreDraft(receiptDrafts[0]);
+        persistDrafts();
+        renderDraftTabs();
       }
 
       function startNewCustomerDraft(saveCurrent = true) {
