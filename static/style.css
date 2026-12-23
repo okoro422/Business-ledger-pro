@@ -1079,6 +1079,55 @@ html::-webkit-scrollbar {
   background-color: var(--bg-subtle);
 }
 
+.pricebook-row {
+  cursor: pointer;
+}
+
+.pricebook-details td {
+  background: #f8fafc;
+  padding: 14px 18px !important;
+  cursor: default;
+}
+
+.pricebook-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(140px, 1fr));
+  gap: 12px 24px;
+}
+
+.pricebook-detail-grid span {
+  display: grid;
+  gap: 3px;
+}
+
+.pricebook-detail-grid small {
+  color: var(--text-muted);
+}
+
+.pricebook-update-form {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(120px, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pricebook-update-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+}
+
+.pricebook-update-form input {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
 .col-center {
   text-align: center;
 }
@@ -1530,6 +1579,29 @@ html::-webkit-scrollbar {
 
 .receipt-add-row-link:hover {
   text-decoration: underline;
+}
+
+.receipt-delete-row {
+  border: 0;
+  background: transparent;
+  color: #b42318;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.archive-receipt-row {
+  cursor: pointer;
+}
+
+.archive-receipt-details td {
+  background: #f8fafc;
+  padding: 14px 18px;
+}
+
+.archive-receipt-details span {
+  display: inline-block;
+  margin: 4px 18px 4px 0;
 }
 
 .receipt-item-count {
@@ -3278,4 +3350,34 @@ body.item-modal-open {
   .main-subtop-right .btn-primary {
     flex: 0 0 auto;
   }
+}
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #f3f5f8;
+  padding: 24px;
+}
+
+.auth-card {
+  width: min(420px, 100%);
+  background: #fff;
+  border: 1px solid #e3e7ef;
+  border-radius: 12px;
+  padding: 32px;
+  box-shadow: 0 16px 50px rgba(15, 23, 42, 0.12);
+}
+
+.auth-card h1 {
+  margin: 18px 0 4px;
+}
+
+.auth-card .account-form {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.logout-form {
+  margin-top: 12px;
 }

@@ -77,7 +77,7 @@
                             </thead>
                             <tbody id="archive-receipt-rows">
                                 {% for receipt in receipts %}
-                                <tr class="archive-receipt-row" data-status="{{ receipt.status }}" data-search="{{ (receipt.number ~ ' ' ~ receipt.date ~ ' ' ~ receipt.customer ~ ' ' ~ receipt.mode) | lower }}">
+                                <tr class="archive-receipt-row" tabindex="0" data-status="{{ receipt.status }}" data-search="{{ (receipt.number ~ ' ' ~ receipt.date ~ ' ' ~ receipt.customer ~ ' ' ~ receipt.mode ~ ' ' ~ (receipt.created_by or '')) | lower }}" title="Click to expand receipt details">
                                     <td class="archive-receipt-number">{{ receipt.number }}</td>
                                     <td class="archive-date">{{ receipt.date }}</td>
                                     <td class="archive-customer">{{ receipt.customer }}</td>
@@ -97,6 +97,15 @@
                                         {% else %}
                                         <button type="button" class="archive-reprint-button" data-print-invoice="{{ receipt.number }}">Print Invoice</button>
                                         {% endif %}
+                                    </td>
+                                </tr>
+                                <tr class="archive-receipt-details" hidden>
+                                    <td colspan="10">
+                                        <strong>Receipt {{ receipt.number }}</strong>
+                                        <span>Customer: {{ receipt.customer }}</span>
+                                        <span>Sales representative: {{ receipt.created_by or "Not assigned" }}</span>
+                                        <span>Mode: {{ receipt.mode }}</span>
+                                        <span>Total: ₦{{ receipt.total_display }} · Paid: ₦{{ receipt.paid_display }} · Owing: {{ receipt.owing_display if receipt.owing else "—" }}</span>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -166,12 +175,23 @@
       document.querySelectorAll("[data-confirm-action]").forEach((button) => {
         button.addEventListener("click", async () => {
           const container = button.closest("[data-confirmation-id]");
+          let paidAmount = null;
+          if (button.dataset.confirmAction === "paid") {
+            const row = container.closest("tr");
+            const total = row.querySelectorAll("td")[5].textContent.replace(/,/g, "");
+            const entered = window.prompt("Enter amount paid (leave blank for full payment):", total);
+            if (entered === null) return;
+            paidAmount = entered.trim();
+          }
           button.disabled = true;
           try {
             const response = await fetch(`/receipt/${container.dataset.confirmationId}/confirmation`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action: button.dataset.confirmAction }),
+              body: JSON.stringify({
+                action: button.dataset.confirmAction,
+                ...(paidAmount ? { paid: paidAmount } : {})
+              }),
             });
             const result = await response.json();
             if (!response.ok || !result.ok) throw new Error(result.error || "Could not update confirmation.");
@@ -182,6 +202,26 @@
           }
         });
       });
+
+      document.querySelectorAll(".archive-receipt-row").forEach((row) => {
+        const toggleDetails = () => {
+          const details = row.nextElementSibling;
+          if (details && details.classList.contains("archive-receipt-details")) {
+            details.hidden = !details.hidden;
+            row.setAttribute("aria-expanded", String(!details.hidden));
+          }
+        };
+        row.addEventListener("click", (event) => {
+          if (!event.target.closest("button")) toggleDetails();
+        });
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            toggleDetails();
+          }
+        });
+      });
+
     </script>
     <script src="/static/navigation.js"></script>
 </body>

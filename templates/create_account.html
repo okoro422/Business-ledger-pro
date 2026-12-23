@@ -53,6 +53,7 @@
                         <div class="field-group"><label for="account-email">Email address *</label><input id="account-email" name="email" type="email" class="search-input" required></div>
                         <div class="field-group"><label for="account-phone">Phone number</label><input id="account-phone" name="phone" type="tel" class="search-input"></div>
                         <div class="field-group"><label for="account-role">Account role *</label><select id="account-role" name="role" class="search-input" required><option value="">Select role</option><option>Administrator</option><option>Account Officer</option><option>Sales Officer</option><option>Customer</option></select></div>
+                        <div class="field-group"><label for="account-password">Password *</label><input id="account-password" name="password" type="password" minlength="6" class="search-input" required></div>
                         <div class="field-group account-form-full"><label for="account-address">Address</label><textarea id="account-address" name="address" class="search-input" rows="3"></textarea></div>
                     </div>
                     <p id="create-account-status" class="kpi-meta" role="status" aria-live="polite"></p>
@@ -66,9 +67,28 @@
     </main>
 </div>
 <script>
-  document.getElementById("create-account-page-form").addEventListener("submit", (event) => {
+  document.getElementById("create-account-page-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    document.getElementById("create-account-status").textContent = "Account form is ready for backend submission.";
+    const form = event.currentTarget;
+    const status = document.getElementById("create-account-status");
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    status.textContent = "Creating account...";
+    try {
+      const response = await fetch("/accounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(new FormData(form).entries()))
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || "Could not create account.");
+      status.textContent = `Account created for ${result.name}.`;
+      form.reset();
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : "Could not create account.";
+    } finally {
+      submit.disabled = false;
+    }
   });
 </script>
 <script src="/static/navigation.js"></script>

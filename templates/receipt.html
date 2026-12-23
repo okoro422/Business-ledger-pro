@@ -96,6 +96,15 @@
                                 <label for="receipt-date">Date</label>
                                 <input type="date" id="receipt-date" name="receipt_date" class="search-input" value="{{ iso_date }}">
                             </div>
+                            <div class="field-group">
+                                <label for="sales-rep">Sales Representative</label>
+                                <select id="sales-rep" name="created_by" class="search-input">
+                                    <option value="">Not assigned</option>
+                                    {% for account in staff_accounts %}
+                                    <option value="{{ account.name }}">{{ account.name }} — {{ account.role }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
                             <div class="field-group" id="due-date-field">
                                 <label for="credit-due-date">Payment Due Date</label>
                                 <input type="date" id="credit-due-date" name="credit_due_date" class="search-input">
@@ -146,6 +155,7 @@
                                         <th class="receipt-col-price">Unit price (₦)</th>
                                         <th class="receipt-col-discount">Discount (%)</th>
                                         <th class="receipt-col-amount">Amount (₦)</th>
+                                        <th scope="col" class="receipt-col-delete">Delete</th>
                                     </tr>
                                 </thead>
                                 <tbody id="receipt-items">
@@ -157,6 +167,7 @@
                                         <td><input class="receipt-cell-input item-price" aria-label="Unit price in naira, row 1" type="number" min="0" step="0.01" value="0"></td>
                                         <td><input class="receipt-cell-input item-discount" aria-label="Discount percent, row 1" type="number" min="0" max="100" step="0.01" value="0"></td>
                                         <td class="receipt-line-amount">0.00</td>
+                                        <td><button type="button" class="receipt-delete-row" aria-label="Delete row 1" title="Delete row">×</button></td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -218,7 +229,7 @@
                     </div>
                     <div class="invoice-business">
                         <h2>OMAK RESOURCES NIG.CO</h2>
-                        <p>ABUJA GARKI MORDEN MARKET</p>
+                        <p>GARKI MODERN MARKET</p>
                         <p>BLOCK C9 SHOP 34 PETER OKORUNMADE STREET</p>
                         <p>08033175887 · 08036217441 · omakresources14@gmail.com</p>
                     </div>
@@ -302,7 +313,8 @@
           <td><input class="receipt-cell-input item-quantity" aria-label="Quantity" type="number" min="0" step="any" value="1"></td>
           <td><input class="receipt-cell-input item-price" aria-label="Unit price in naira" type="number" min="0" step="0.01" value="0"></td>
           <td><input class="receipt-cell-input item-discount" aria-label="Discount percent" type="number" min="0" max="100" step="0.01" value="0"></td>
-          <td class="receipt-line-amount">0.00</td>`;
+          <td class="receipt-line-amount">0.00</td>
+          <td><button type="button" class="receipt-delete-row" aria-label="Delete row" title="Delete row">×</button></td>`;
         const nameInput = row.querySelector(".item-name");
         nameInput.addEventListener("input", () => {
           const option = Array.from(document.querySelectorAll("#pricebook-products option"))
@@ -453,6 +465,20 @@
         itemsBody.replaceChildren();
         addItemRow(false);
       });
+      itemsBody.addEventListener("click", (event) => {
+        const deleteButton = event.target.closest(".receipt-delete-row");
+        if (!deleteButton) return;
+        const rows = itemsBody.querySelectorAll(".receipt-item-row");
+        if (rows.length === 1) {
+          rows[0].querySelectorAll("input").forEach((input) => {
+            input.value = input.type === "number" ? (input.classList.contains("item-quantity") ? "1" : "0") : "";
+          });
+        } else {
+          deleteButton.closest(".receipt-item-row").remove();
+        }
+        renumberRows();
+        updateReceipt();
+      });
       itemsBody.addEventListener("input", updateReceipt);
       [customerInput, phoneInput, dateInput, discountInput, paidInput].forEach((input) => {
         input.addEventListener("input", () => {
@@ -556,6 +582,7 @@
           total,
           paid,
           submit_action: "send_for_confirmation",
+          created_by: document.getElementById("sales-rep").value,
         };
 
         issueReceiptButton.disabled = true;

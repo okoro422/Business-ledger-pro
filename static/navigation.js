@@ -34,4 +34,18 @@
       setNavigationOpen(false);
     }
   });
+
+  const asideBottom = shell.querySelector(".aside-bottom");
+  if (asideBottom && !asideBottom.querySelector(".logout-form")) {
+    const form = document.createElement("form");
+    form.className = "logout-form";
+    form.method = "post";
+    form.action = "/logout";
+    const button = document.createElement("button");
+    button.type = "submit";
+    button.className = "btn btn-secondary btn-compact";
+    button.textContent = "Sign out";
+    form.appendChild(button);
+    asideBottom.appendChild(form);
+  }
 })();
