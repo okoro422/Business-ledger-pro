@@ -1941,6 +1941,14 @@ body.receipt-drawer-open {
   border-bottom: 3px solid #1e3a5f;
 }
 
+.invoice-letterhead {
+  display: block;
+  width: min(72%, 560px);
+  max-height: 150px;
+  object-fit: contain;
+  object-position: left center;
+}
+
 .invoice-logo {
   display: grid;
   width: 42px;
@@ -2153,6 +2161,55 @@ body.receipt-drawer-open {
 }
 
 @media (max-width: 520px) {
+  .receipt-draft-toolbar {
+    display: grid;
+    grid-template-columns: 1fr 44px;
+  }
+
+  .receipt-draft-toolbar #new-customer-draft {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .invoice-header {
+    flex-direction: column;
+  }
+
+  .invoice-letterhead {
+    width: 100%;
+    max-height: none;
+  }
+
+  .invoice-title {
+    text-align: left;
+  }
+
+  .archive-table-scroll {
+    overflow: visible;
+  }
+
+  .archive-data-table,
+  .archive-data-table tbody,
+  .archive-data-table tr,
+  .archive-data-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .archive-data-table thead {
+    display: none;
+  }
+
+  .archive-data-table .archive-receipt-row {
+    margin-bottom: 10px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+  }
+
+  .archive-data-table td {
+    border: 0;
+  }
+
   .receipt-details-grid {
     grid-template-columns: 1fr;
   }
@@ -3231,6 +3288,42 @@ body.item-modal-open {
   gap: var(--space-2);
   padding: var(--space-3) var(--space-5);
   border-top: 1px solid var(--border-subtle);
+}
+
+.credit-account-details td,
+.archive-receipt-details td {
+  background: var(--bg-subtle);
+  white-space: normal;
+}
+
+.credit-receipt-detail,
+.archive-line-items,
+.customer-year-list {
+  display: grid;
+  gap: 4px;
+  padding: 8px 0;
+}
+
+.customer-account-list {
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.customer-account-row {
+  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-3) 0;
+}
+
+.customer-account-row summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.customer-year-list span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 @media (max-width: 1000px) {

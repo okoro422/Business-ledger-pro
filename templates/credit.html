@@ -122,6 +122,26 @@
                                         {% endif %}
                                     </td>
                                 </tr>
+                                <tr class="credit-account-details" hidden>
+                                    <td colspan="8">
+                                        {% if account.receipts %}
+                                            {% for receipt in account.receipts %}
+                                            <div class="credit-receipt-detail">
+                                                <strong>{{ receipt.number }} · {{ receipt.date }} · ₦{{ "{:,.0f}".format(receipt.total) }}</strong>
+                                                {% if receipt.details %}
+                                                    {% for item in receipt.details %}
+                                                    <span>{{ item.name or "Item" }} — Qty {{ item.quantity }} × ₦{{ "{:,.0f}".format(item.price or 0) }}</span>
+                                                    {% endfor %}
+                                                {% else %}
+                                                    <span>No item details stored.</span>
+                                                {% endif %}
+                                            </div>
+                                            {% endfor %}
+                                        {% else %}
+                                            <span>No receipts recorded for this customer.</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
@@ -301,6 +321,27 @@
           activeCreditFilter = button.dataset.creditFilter;
           creditFilters.forEach((filter) => filter.classList.toggle("is-active", filter === button));
           filterCreditAccounts();
+        });
+      });
+
+      creditRows.forEach((row) => {
+        row.style.cursor = "pointer";
+        row.setAttribute("tabindex", "0");
+        const toggleDetails = () => {
+          const details = row.nextElementSibling;
+          if (details && details.classList.contains("credit-account-details")) {
+            details.hidden = !details.hidden;
+            row.setAttribute("aria-expanded", String(!details.hidden));
+          }
+        };
+        row.addEventListener("click", (event) => {
+          if (!event.target.closest("button")) toggleDetails();
+        });
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            toggleDetails();
+          }
         });
       });
 

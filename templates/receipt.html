@@ -223,17 +223,7 @@
         </div>
         <div class="receipt-paper professional-invoice">
             <header class="invoice-header">
-                <div>
-                    <div class="omak-seal" aria-label="OMAK">
-                        <span>GOD</span><strong>O R</strong><small>FIRST</small>
-                    </div>
-                    <div class="invoice-business">
-                        <h2>OMAK RESOURCES NIG.CO</h2>
-                        <p>GARKI MODERN MARKET</p>
-                        <p>BLOCK C9 SHOP 34 PETER OKORUNMADE STREET</p>
-                        <p>08033175887 · 08036217441 · omakresources14@gmail.com</p>
-                    </div>
-                </div>
+                <img class="invoice-letterhead" src="/static/invoice-header.jpg" alt="OMAK Resources Nigeria letterhead">
                 <div class="invoice-title">
                     <h1>INVOICE</h1>
                     <strong id="preview-receipt-no">{{ receipt_no }}</strong>
@@ -274,6 +264,7 @@
             </footer>
         </div>
         <button type="button" class="btn btn-primary receipt-print-button" id="print-receipt">Print Receipt</button>
+        <button type="button" class="btn btn-secondary receipt-print-button" id="bluetooth-print-receipt">Print via Bluetooth</button>
     </aside>
 
     <script>
@@ -583,6 +574,14 @@
           paid,
           submit_action: "send_for_confirmation",
           created_by: document.getElementById("sales-rep").value,
+          line_items: activeLines.map((item) => ({
+            name: item.name,
+            unit: item.unit,
+            quantity: item.quantity,
+            price: item.price,
+            discount: item.discount,
+            amount: item.amount
+          })),
         };
 
         issueReceiptButton.disabled = true;
@@ -620,6 +619,96 @@
       });
 
       document.getElementById("print-receipt").addEventListener("click", () => window.print());
+
+      async function bluetoothPrinterCharacteristic() {
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [0x180f, 0x180a, 0xff00, 0xfee7, "0000ffe0-0000-1000-8000-00805f9b34fb"]
+        });
+        const server = await device.gatt.connect();
+        const services = await server.getPrimaryServices();
+        for (const service of services) {
+          const characteristics = await service.getCharacteristics();
+          const writable = characteristics.find((characteristic) =>
+            characteristic.properties.write || characteristic.properties.writeWithoutResponse
+          );
+          if (writable) return writable;
+        }
+        throw new Error("No writable Bluetooth printer service was found.");
+      }
+
+      function escPosText(text) {
+        return new TextEncoder().encode(text);
+      }
+
+      function concatBytes(parts) {
+        const size = parts.reduce((sum, part) => sum + part.length, 0);
+        const output = new Uint8Array(size);
+        let offset = 0;
+        parts.forEach((part) => {
+          output.set(part, offset);
+          offset += part.length;
+        });
+        return output;
+      }
+
+      async function letterheadRaster() {
+        const image = new Image();
+        image.src = "/static/invoice-header.jpg";
+        await image.decode();
+        const width = 384;
+        const height = Math.max(1, Math.round(image.height * width / image.width));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, width, height);
+        context.drawImage(image, 0, 0, width, height);
+        const pixels = context.getImageData(0, 0, width, height).data;
+        const bytesPerRow = width / 8;
+        const raster = new Uint8Array(bytesPerRow * height);
+        for (let y = 0; y < height; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const i = (y * width + x) * 4;
+            const gray = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
+            if (gray < 180) raster[y * bytesPerRow + Math.floor(x / 8)] |= 0x80 >> (x % 8);
+          }
+        }
+        const widthBytes = bytesPerRow;
+        const header = new Uint8Array([0x1d, 0x76, 0x30, 0x00, widthBytes & 0xff, (widthBytes >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff]);
+        return concatBytes([header, raster, new Uint8Array([0x0a])]);
+      }
+
+      document.getElementById("bluetooth-print-receipt").addEventListener("click", async () => {
+        if (!navigator.bluetooth) {
+          receiptFeedback.textContent = "Bluetooth printing is not supported by this browser. Use Chrome/Edge on HTTPS or localhost.";
+          return;
+        }
+        try {
+          receiptFeedback.textContent = "Choose a Bluetooth printer...";
+          const characteristic = await bluetoothPrinterCharacteristic();
+          const raster = await letterheadRaster();
+          const items = getItems();
+          const total = document.getElementById("preview-total").textContent;
+          const customer = customerInput.value.trim() || "Walk-in Customer";
+          const text = concatBytes([
+            new Uint8Array([0x1b, 0x40, 0x1b, 0x61, 0x01]),
+            raster,
+            escPosText(`\nINVOICE ${document.getElementById("preview-receipt-no").textContent}\nCustomer: ${customer}\n`),
+            escPosText(items.map((item) => `${item.name || "Item"}  ${item.quantity} x ${money(item.price)} = ${money(item.amount)}`).join("\n")),
+            escPosText(`\nTOTAL: NGN ${total}\nThank you.\n\n\n`)
+          ]);
+          for (let offset = 0; offset < text.length; offset += 20) {
+            const chunk = text.slice(offset, offset + 20);
+            if (characteristic.properties.writeWithoutResponse) await characteristic.writeValueWithoutResponse(chunk);
+            else await characteristic.writeValue(chunk);
+          }
+          receiptFeedback.textContent = "Sent receipt to the Bluetooth printer.";
+        } catch (error) {
+          receiptFeedback.textContent = error instanceof Error ? error.message : "Could not print via Bluetooth.";
+        }
+      });
 
       const draftStorageKey = "bizledger.receiptDrafts.v1";
       let receiptDrafts = [];

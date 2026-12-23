@@ -4,6 +4,7 @@ from flask import Flask, jsonify, render_template, request, session, redirect, u
 from sqlalchemy import text
 import os
 import re
+import json
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -64,6 +65,8 @@ class ReceiptRecord(db.Model):
     status = db.Column(db.String(30), nullable=False, default="paid")
     status_label = db.Column(db.String(30), nullable=False, default="paid")
     credit_account_id = db.Column(db.Integer, db.ForeignKey("credit_account.id"), nullable=True )
+    customer_account_id = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=True)
+    details = db.Column(db.Text, nullable=True)
     created_by = db.Column(db.String(120), nullable=True)
     def __repr__(self):
         return f"<ReceiptRecord - {self.customer} {self.number}>"
@@ -77,6 +80,15 @@ class UserAccount(db.Model):
     role = db.Column(db.String(60), nullable=False)
     address = db.Column(db.String(300), nullable=True)
     password_hash = db.Column(db.String(255), nullable=False)
+
+
+class CustomerAccount(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    phone = db.Column(db.String(40), nullable=True)
+    email = db.Column(db.String(180), nullable=True)
+    address = db.Column(db.String(300), nullable=True)
+    created_at = db.Column(db.String(30), nullable=False, default="23 Dec 2026")
 
 def parse_non_negative_whole_amount(value):
     try:
@@ -125,6 +137,14 @@ def ensure_receipt_credit_account_column():
     if columns and "credit_account_id" not in {row[1] for row in columns}:
         db.session.execute(text(
             "ALTER TABLE receipt_record ADD COLUMN credit_account_id INTEGER"
+        ))
+    if columns and "customer_account_id" not in {row[1] for row in columns}:
+        db.session.execute(text(
+            "ALTER TABLE receipt_record ADD COLUMN customer_account_id INTEGER"
+        ))
+    if columns and "details" not in {row[1] for row in columns}:
+        db.session.execute(text(
+            "ALTER TABLE receipt_record ADD COLUMN details TEXT"
         ))
     if columns and "created_by" not in {row[1] for row in columns}:
         db.session.execute(text(
@@ -486,6 +506,17 @@ def credit_book():
     }
     accounts = []
     for acct in db_accounts:
+        account_receipts = ReceiptRecord.query.filter(
+            (ReceiptRecord.credit_account_id == acct.id)
+            | (db.func.lower(ReceiptRecord.customer) == acct.customer.lower())
+        ).order_by(ReceiptRecord.id.desc()).all()
+        receipt_rows = []
+        for receipt in account_receipts:
+            try:
+                details = json.loads(receipt.details) if receipt.details else []
+            except (TypeError, json.JSONDecodeError):
+                details = []
+            receipt_rows.append({"number": receipt.number, "date": receipt.date, "total": receipt.total, "owing": receipt.owing, "details": details})
         accounts.append({
             "id": acct.id,
             "customer": acct.customer,
@@ -499,6 +530,7 @@ def credit_book():
             "status": acct.status,
             "status_label": acct.status_label,
             "can_unpay": acct.id in undo_account_ids,
+            "receipts": receipt_rows,
         })
 
     return render_template(
@@ -598,11 +630,57 @@ def update_credit_payment(account_id):
 
 @app.route("/create-account")
 def create_account():
+    customers = CustomerAccount.query.order_by(CustomerAccount.name.asc()).all()
+    customer_rows = []
+    for customer in customers:
+        receipts = ReceiptRecord.query.filter(
+            (ReceiptRecord.customer_account_id == customer.id)
+            | (db.func.lower(ReceiptRecord.customer) == customer.name.lower())
+        ).all()
+        years = {}
+        for receipt in receipts:
+            try:
+                year = datetime.strptime(receipt.date, "%d %b %Y").year
+            except (TypeError, ValueError):
+                continue
+            years[str(year)] = years.get(str(year), 0) + receipt.total
+        customer_rows.append({
+            "id": customer.id,
+            "name": customer.name,
+            "phone": customer.phone,
+            "email": customer.email,
+            "address": customer.address,
+            "years": sorted(years.items(), reverse=True),
+        })
     return render_template(
         "create_account.html",
         date=datetime.now().strftime("%A, %d %B %Y"),
         active_route=request.path,
+        customers=customer_rows,
     )
+
+
+@app.route("/customers", methods=["POST"])
+def create_customer_account():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "A JSON object is required"}), 400
+    name = (data.get("name") or "").strip()
+    if not name:
+        return jsonify({"ok": False, "error": "Customer name is required"}), 400
+    existing = CustomerAccount.query.filter(db.func.lower(CustomerAccount.name) == name.lower()).first()
+    if existing:
+        return jsonify({"ok": False, "error": "A customer account with this name already exists"}), 409
+    customer = CustomerAccount(
+        name=name,
+        phone=(data.get("phone") or "").strip() or None,
+        email=(data.get("email") or "").strip() or None,
+        address=(data.get("address") or "").strip() or None,
+        created_at=datetime.now().strftime("%d %b %Y"),
+    )
+    db.session.add(customer)
+    db.session.commit()
+    return jsonify({"ok": True, "id": customer.id, "name": customer.name}), 201
 
 
 @app.route("/accounts", methods=["POST"])
@@ -665,6 +743,10 @@ def sales_archives():
     db_receipt = ReceiptRecord.query.order_by(ReceiptRecord.id.desc()).all()
     receipts = []
     for receipt in db_receipt:
+        try:
+            details = json.loads(receipt.details) if receipt.details else []
+        except (TypeError, json.JSONDecodeError):
+            details = []
         receipts.append({
             "id": receipt.id,
             "customer": receipt.customer,
@@ -678,6 +760,7 @@ def sales_archives():
             "status": receipt.status,
             "status_label": receipt.status_label,
             "created_by": receipt.created_by,
+            "details": details,
 
         })
 
@@ -743,6 +826,22 @@ def write_receipt():
             status_label = "Paid"
 
         phone = (data.get("phone") or "").strip()
+        customer_account = CustomerAccount.query.filter(db.func.lower(CustomerAccount.name) == customer.lower()).first()
+        if customer != "Walk-in Customer" and customer_account is None:
+            customer_account = CustomerAccount(
+                name=customer,
+                phone=phone or None,
+                created_at=datetime.now().strftime("%d %b %Y"),
+            )
+            db.session.add(customer_account)
+            db.session.flush()
+        elif customer_account is not None and phone and not customer_account.phone:
+            customer_account.phone = phone
+
+        line_items = data.get("line_items")
+        if not isinstance(line_items, list):
+            line_items = []
+        receipt_details = json.dumps(line_items, ensure_ascii=False)
         due_date_value = parse_due_date(data.get("due_date"))
         linked_account_id = None
         if owing > 0 and submit_action != "send_for_confirmation":
@@ -787,6 +886,8 @@ def write_receipt():
             status_label = status_label,
             customer = customer,
             credit_account_id = linked_account_id,
+            customer_account_id=customer_account.id if customer_account else None,
+            details=receipt_details,
             created_by=session.get("user_name") or (data.get("created_by") or "").strip() or None,
         )
 

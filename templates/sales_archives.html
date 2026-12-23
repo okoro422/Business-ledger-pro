@@ -106,6 +106,15 @@
                                         <span>Sales representative: {{ receipt.created_by or "Not assigned" }}</span>
                                         <span>Mode: {{ receipt.mode }}</span>
                                         <span>Total: ₦{{ receipt.total_display }} · Paid: ₦{{ receipt.paid_display }} · Owing: {{ receipt.owing_display if receipt.owing else "—" }}</span>
+                                        {% if receipt.details %}
+                                        <div class="archive-line-items">
+                                            {% for item in receipt.details %}
+                                            <span>{{ item.name or "Item" }} — Qty {{ item.quantity }} × ₦{{ "{:,.0f}".format(item.price or 0) }}{% if item.discount %} · {{ item.discount }}% discount{% endif %}</span>
+                                            {% endfor %}
+                                        </div>
+                                        {% else %}
+                                        <span>No item details were stored for this receipt.</span>
+                                        {% endif %}
                                     </td>
                                 </tr>
                                 {% endfor %}
