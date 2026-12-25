@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Customers | Bizledger Pro</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/csrf.js" defer></script>
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="primary-sidebar" aria-label="Primary navigation">
+        <div class="sidebar-header"><p class="brand-title">Bizledger pro</p><p class="brand-sub">OPERATIONS AND ACCOUNTS</p></div>
+        <p class="module">ledger modules</p>
+        <ul class="sidebar-list">
+            <li class="sidebar-item"><a href="/dashboard" class="sidebar-link">Executive Dashboard</a></li>
+            <li class="sidebar-item"><a href="/pricebook" class="sidebar-link">Price book</a></li>
+            <li class="sidebar-item"><a href="/receipt" class="sidebar-link">Write Receipt</a></li>
+            <li class="sidebar-item"><a href="/customers-directory" class="sidebar-link active" aria-current="page">Customers</a></li>
+            <li class="sidebar-item"><a href="/credit" class="sidebar-link">Credit &amp; Debtors book</a></li>
+            <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link">Sales &amp; Receipt Archives</a></li>
+            <li class="sidebar-item"><a href="/create-account" class="sidebar-link">Create Account</a></li>
+        </ul>
+    </aside>
+    <button type="button" class="sidebar-backdrop" aria-label="Close navigation" tabindex="-1"></button>
+    <main class="main-content">
+        <nav class="topbar"><header class="page-header">
+            <button type="button" class="mobile-menu-toggle" aria-label="Open navigation" aria-controls="primary-sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+            <div class="project-name"><h2>Customers</h2><p>Purchase and gifting history</p></div><span>{{ date }}</span>
+        </header></nav>
+        <section class="customer-directory">
+            <div class="customer-directory-toolbar">
+                <label class="customer-search"><span class="sr-only">Search customers</span><input id="customer-directory-search" class="search-input" type="search" placeholder="Search name or phone"></label>
+                <a class="btn btn-primary" href="/create-account">＋ Open customer account</a>
+            </div>
+            <div class="customer-directory-grid" id="customer-directory-grid">
+                {% for customer in customers %}
+                <article class="customer-card" data-search="{{ (customer.name ~ ' ' ~ customer.phone ~ ' ' ~ customer.email) | lower }}">
+                    <header><div><h3>{{ customer.name }}</h3><p>{{ customer.phone or "No phone" }}</p></div><strong>#{{ customer.id }}</strong></header>
+                    <dl class="customer-stats">
+                        <div><dt>Total spend</dt><dd>₦{{ "{:,.0f}".format(customer.total_spend) }}</dd></div>
+                        <div><dt>Receipts</dt><dd>{{ customer.receipt_count }}</dd></div>
+                        <div><dt>Items bought</dt><dd>{{ customer.items_bought }}</dd></div>
+                    </dl>
+                    <div class="customer-gifts">
+                        <h4>Gift references</h4>
+                        {% if customer.gifts %}
+                            {% for gift in customer.gifts %}
+                            <p><strong>{{ gift.recipient }}</strong> · {{ gift.receipt }}{% if gift.note %}<br><span>{{ gift.note }}</span>{% endif %}</p>
+                            {% endfor %}
+                        {% else %}
+                            <p class="muted">No gift references</p>
+                        {% endif %}
+                    </div>
+                </article>
+                {% else %}
+                <p class="ledger-empty-state">No registered customers yet.</p>
+                {% endfor %}
+            </div>
+        </section>
+    </main>
+</div>
+<script>
+  const search = document.getElementById("customer-directory-search");
+  search.addEventListener("input", () => {
+    const query = search.value.trim().toLowerCase();
+    document.querySelectorAll(".customer-card").forEach(card => {
+      card.hidden = !card.dataset.search.includes(query);
+    });
+  });
+</script>
+<script src="/static/navigation.js"></script>
+</body>
+</html>

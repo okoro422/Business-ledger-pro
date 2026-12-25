@@ -1253,6 +1253,117 @@ html::-webkit-scrollbar {
   padding-top: var(--space-4);
 }
 
+.receipt-details-grid .field-group {
+  position: relative;
+}
+
+.receipt-autocomplete {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+}
+
+.receipt-autocomplete-option {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.receipt-autocomplete-option span {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.receipt-autocomplete-option:hover,
+.receipt-autocomplete-option.is-active {
+  background: var(--bg-subtle);
+}
+
+.customer-directory {
+  padding: var(--space-5);
+}
+
+.customer-directory-toolbar {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
+
+.customer-search {
+  flex: 1;
+}
+
+.customer-directory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-4);
+}
+
+.customer-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  padding: var(--space-4);
+}
+
+.customer-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.customer-card h3,
+.customer-card p {
+  margin: 0;
+}
+
+.customer-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: var(--space-4) 0;
+}
+
+.customer-stats div {
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  padding: 10px;
+}
+
+.customer-stats dt {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+}
+
+.customer-stats dd {
+  margin: 3px 0 0;
+  font-weight: 800;
+}
+
+.customer-gifts h4 {
+  margin-bottom: 6px;
+}
+
+.customer-gifts p {
+  margin-bottom: 6px;
+  font-size: var(--fs-xs);
+}
+
 .receipt-draft-toolbar {
   display: flex;
   align-items: center;
@@ -2147,6 +2258,23 @@ body.receipt-drawer-open {
 }
 
 @media (max-width: 768px) {
+  .customer-directory {
+    padding: var(--space-3);
+  }
+
+  .customer-directory-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .customer-directory-toolbar .btn {
+    width: 100%;
+  }
+
+  .customer-stats {
+    grid-template-columns: 1fr;
+  }
+
   .receipt-page-section {
     padding: var(--space-4) var(--space-4) var(--space-6);
   }
@@ -2277,9 +2405,31 @@ body.receipt-drawer-open {
     text-align: left;
   }
 
-  .receipt-items-table td:nth-child(2),
+  .receipt-items-table td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .receipt-items-table td:nth-child(3)::before { content: "Unit: "; font-weight: 700; }
+  .receipt-items-table td:nth-child(4)::before { content: "Qty: "; font-weight: 700; }
+  .receipt-items-table td:nth-child(5)::before { content: "Unit price: "; font-weight: 700; }
+  .receipt-items-table td:nth-child(6)::before { content: "Discount: "; font-weight: 700; }
+  .receipt-items-table td:nth-child(7)::before { content: "Amount: "; display: block; font-weight: 700; }
   .receipt-items-table td:last-child {
     grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .receipt-action-buttons {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    flex-wrap: wrap;
+    padding: 10px 0;
+    background: var(--bg-surface);
+  }
+
+  .receipt-action-buttons .btn {
+    flex: 1 1 150px;
   }
 
   .receipt-draft-toolbar {

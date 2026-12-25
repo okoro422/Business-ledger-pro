@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Write Receipt | Bizledger Pro</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/csrf.js" defer></script>
 </head>
 <body>
     <div class="app-shell">
@@ -30,6 +32,7 @@
                 <li class="sidebar-item">
                     <a href="/sales-archives" class="sidebar-link {% if active_route == '/sales-archives' %}active{% endif %}" {% if active_route == '/sales-archives' %}aria-current="page"{% endif %}><span>Sales &amp; Receipt Archives</span><span class="nav-badge">{{ sidebar_receipt_count }}</span></a>
                 </li>
+                <li class="sidebar-item"><a href="/customers-directory" class="sidebar-link {% if active_route == '/customers-directory' %}active{% endif %}">Customers</a></li>
                 <li class="sidebar-item"><a href="/create-account" class="sidebar-link {% if active_route == '/create-account' %}active{% endif %}">Create Account</a></li>
             </ul>
             <div class="aside-bottom">
@@ -87,6 +90,8 @@
                             <div class="field-group">
                                 <label for="customer-name">Customer Name</label>
                                 <input type="text" id="customer-name" name="customer_name" class="search-input" placeholder="Pick a credit customer or type a walk-in">
+                                <input type="hidden" id="customer-account-id" name="customer_account_id">
+                                <div id="customer-suggestions" class="receipt-autocomplete" role="listbox" hidden></div>
                             </div>
                             <div class="field-group">
                                 <label for="customer-phone">Phone Number</label>
@@ -98,17 +103,20 @@
                             </div>
                             <div class="field-group">
                                 <label for="sales-rep">Sales Representative</label>
-                                <select id="sales-rep" name="created_by" class="search-input">
-                                    <option value="">Not assigned</option>
+                                <input type="search" id="sales-rep" name="created_by" class="search-input" list="sales-rep-options" placeholder="Search account or name" autocomplete="off">
+                                <datalist id="sales-rep-options">
                                     {% for account in staff_accounts %}
-                                    <option value="{{ account.name }}">{{ account.name }} — {{ account.role }}</option>
+                                    <option value="{{ account.name }}">{{ account.role }}</option>
                                     {% endfor %}
-                                </select>
+                                </datalist>
                             </div>
                             <div class="field-group" id="due-date-field">
                                 <label for="credit-due-date">Payment Due Date</label>
                                 <input type="date" id="credit-due-date" name="credit_due_date" class="search-input">
                             </div>
+                            <label class="receipt-vat-option"><input type="checkbox" id="is-gift"> <span>This is a gift</span></label>
+                            <div class="field-group"><label for="gift-recipient">Gift recipient</label><input type="text" id="gift-recipient" class="search-input" placeholder="Recipient name"></div>
+                            <div class="field-group"><label for="gift-note">Gift note/reference</label><input type="text" id="gift-note" class="search-input" placeholder="Optional note"></div>
                         </div>
 
                         <fieldset class="payment-mode-field">
@@ -286,6 +294,63 @@
       let paidAmountWasEdited = false;
       let previousFocus = null;
       let drawerCloseTimer = null;
+
+      const customerSuggestions = document.getElementById("customer-suggestions");
+      const customerAccountId = document.getElementById("customer-account-id");
+      let customerSuggestionIndex = -1;
+
+      async function showCustomerSuggestions() {
+        const query = customerInput.value.trim();
+        customerAccountId.value = "";
+        if (query.length < 1) {
+          customerSuggestions.hidden = true;
+          return;
+        }
+        const response = await fetch(`/api/customers?q=${encodeURIComponent(query)}`);
+        if (!response.ok) return;
+        const matches = await response.json();
+        customerSuggestions.replaceChildren();
+        customerSuggestionIndex = -1;
+        matches.forEach((customer, index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "receipt-autocomplete-option";
+          button.dataset.index = String(index);
+          button.innerHTML = `<strong>${customer.name}</strong><span>${customer.phone || "No phone"} · #${customer.id}</span>`;
+          button.addEventListener("click", () => selectCustomer(customer));
+          customerSuggestions.appendChild(button);
+        });
+        customerSuggestions.hidden = matches.length === 0;
+      }
+
+      function selectCustomer(customer) {
+        customerInput.value = customer.name;
+        phoneInput.value = customer.phone || "";
+        customerAccountId.value = String(customer.id);
+        customerSuggestions.hidden = true;
+        updateReceipt();
+      }
+
+      customerInput.addEventListener("input", showCustomerSuggestions);
+      customerInput.addEventListener("keydown", (event) => {
+        const options = Array.from(customerSuggestions.querySelectorAll(".receipt-autocomplete-option"));
+        if (customerSuggestions.hidden || !options.length) return;
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          customerSuggestionIndex = event.key === "ArrowDown"
+            ? Math.min(customerSuggestionIndex + 1, options.length - 1)
+            : Math.max(customerSuggestionIndex - 1, 0);
+          options.forEach((option, index) => option.classList.toggle("is-active", index === customerSuggestionIndex));
+        } else if (event.key === "Enter" && customerSuggestionIndex >= 0) {
+          event.preventDefault();
+          options[customerSuggestionIndex].click();
+        } else if (event.key === "Escape") {
+          customerSuggestions.hidden = true;
+        }
+      });
+      document.addEventListener("click", (event) => {
+        if (!customerSuggestions.contains(event.target) && event.target !== customerInput) customerSuggestions.hidden = true;
+      });
 
       const money = (amount) => new Intl.NumberFormat("en-NG", {
         minimumFractionDigits: 2,
@@ -574,6 +639,10 @@
           paid,
           submit_action: "send_for_confirmation",
           created_by: document.getElementById("sales-rep").value,
+          customer_account_id: document.getElementById("customer-account-id").value || null,
+          is_gift: document.getElementById("is-gift").checked,
+          recipient_name: document.getElementById("gift-recipient").value,
+          gift_note: document.getElementById("gift-note").value,
           line_items: activeLines.map((item) => ({
             name: item.name,
             unit: item.unit,

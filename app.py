@@ -7,12 +7,28 @@ import re
 import json
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
+import secrets
+import hmac
 
 app = Flask(__name__)
 basedir = os.path.abspath(os.path.dirname(__file__))
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(basedir, "bizledger.db")
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-app.config["SECRET_KEY"] = os.environ.get("BIZLEDGER_SECRET_KEY", "change-this-secret-key")
+local_run = __name__ == "__main__"
+secret_key = os.environ.get("BIZLEDGER_SECRET_KEY")
+if not secret_key:
+    if local_run:
+        secret_key = secrets.token_hex(32)
+        print("WARNING: BIZLEDGER_SECRET_KEY is unset; using an ephemeral local key.")
+    else:
+        raise RuntimeError(
+            "BIZLEDGER_SECRET_KEY is required outside local development. "
+            "Set BIZLEDGER_SECRET_KEY before starting Gunicorn/Flask."
+        )
+app.config["SECRET_KEY"] = secret_key
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "").lower() in ("1", "true", "yes")
 db = SQLAlchemy(app)
 class PricebookItem(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -67,6 +83,7 @@ class ReceiptRecord(db.Model):
     credit_account_id = db.Column(db.Integer, db.ForeignKey("credit_account.id"), nullable=True )
     customer_account_id = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=True)
     details = db.Column(db.Text, nullable=True)
+    gift_metadata = db.Column(db.Text, nullable=True)
     created_by = db.Column(db.String(120), nullable=True)
     def __repr__(self):
         return f"<ReceiptRecord - {self.customer} {self.number}>"
@@ -150,6 +167,10 @@ def ensure_receipt_credit_account_column():
         db.session.execute(text(
             "ALTER TABLE receipt_record ADD COLUMN created_by VARCHAR(120)"
         ))
+    if columns and "gift_metadata" not in {row[1] for row in columns}:
+        db.session.execute(text(
+            "ALTER TABLE receipt_record ADD COLUMN gift_metadata TEXT"
+        ))
     db.session.commit()
 
 
@@ -171,41 +192,22 @@ def init_db():
         db.create_all()
         ensure_receipt_credit_account_column()
         ensure_pricebook_columns()
-        if PricebookItem.query.count() == 0:
-            item = PricebookItem(name="Vitamin C Brightening Serum (30ml)", 
-                             sku="COS-001", 
-                             category="Skin Care", 
-                             unit="Bottle",
-                             cost_raw=7800,
-                             price_raw=10500, 
-                             updated_at="08 Dec 2026"
-                             )
 
-            db.session.add(item)
-            db.session.commit()
 
-        if ReceiptRecord.query.count() == 0:
-            r1 = ReceiptRecord(
-                number="RCT-234",
-                date="17 DEC 2026",
-                customer="Amed bola",
-                items=1,
-                mode="cash",
-                total=99000,
-                paid=85000,
-                owing=14000,
-                status="overdue",
-                status_label="credit",
-            )
-            db.session.add(r1)
-            db.session.commit()  
+@app.cli.command("init-db")
+def init_db_command():
+    """Initialize or update the local database schema."""
+    init_db()
+    print("Database initialized.")
+
 
 @app.context_processor
 def inject_sidebar_counts():
     return {
         "sidebar_credit_count": CreditAccount.query.count(),
         "sidebar_receipt_count": ReceiptRecord.query.count(),
-        "current_user": UserAccount.query.get(session.get("user_id")) if session.get("user_id") else None,
+        "current_user": db.session.get(UserAccount, session.get("user_id")) if session.get("user_id") else None,
+        "csrf_token": get_csrf_token,
     }
 
 
@@ -213,8 +215,6 @@ def inject_sidebar_counts():
 def require_login():
     public_endpoints = {
         "login",
-        "create_account",
-        "create_user_account",
         "static",
     }
     if request.endpoint in public_endpoints:
@@ -223,6 +223,44 @@ def require_login():
         if request.path.startswith("/api") or request.is_json:
             return jsonify({"ok": False, "error": "Authentication required"}), 401
         return redirect(url_for("login"))
+    return None
+
+
+def get_csrf_token():
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["_csrf_token"] = token
+    return token
+
+
+@app.before_request
+def validate_csrf():
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+        get_csrf_token()
+        return None
+    supplied = request.headers.get("X-CSRF-Token")
+    if not supplied:
+        supplied = request.form.get("_csrf_token")
+    if not supplied and request.is_json:
+        data = request.get_json(silent=True)
+        if isinstance(data, dict):
+            supplied = data.get("_csrf_token")
+    if not supplied or not hmac.compare_digest(str(supplied), str(get_csrf_token())):
+        if request.is_json or request.accept_mimetypes.best == "application/json":
+            return jsonify({"ok": False, "error": "Invalid or missing CSRF token"}), 403
+        return "Invalid or missing CSRF token", 403
+    return None
+
+
+def current_role():
+    return (session.get("user_role") or "").strip().lower().replace("-", "_").replace(" ", "_")
+
+
+def require_role(*roles):
+    allowed = {role.lower().replace("-", "_").replace(" ", "_") for role in roles}
+    if current_role() not in allowed:
+        return jsonify({"ok": False, "error": "Permission denied"}), 403
     return None
 
 
@@ -316,7 +354,7 @@ def home():
     pending_count = sum(1 for receipt in receipts if receipt.status == "pending")
     outstanding = sum(account.balance for account in accounts)
     overdue = sum(account.balance for account in accounts if account.status == "overdue")
-    cash_received = sum(receipt.total for receipt in receipts if receipt.status in ("paid", "paid") and receipt.mode in ("Cash", "cash"))
+    cash_received = sum(receipt.total for receipt in receipts if receipt.status == "paid" and receipt.mode in ("Cash", "cash"))
     on_credit = sum(receipt.owing for receipt in receipts if receipt.status in ("credit", "overdue"))
 
     recent_activities = []
@@ -401,7 +439,13 @@ def pricebook():
     )
 @app.route("/pricebook/<int:item_id>/delete", methods=["POST"])
 def delete_pricebook_item(item_id):
-    db.session.delete(PricebookItem.query.get_or_404(item_id))
+    denied = require_role("admin", "manager")
+    if denied:
+        return denied
+    item = db.session.get(PricebookItem, item_id)
+    if item is None:
+        return ("", 404)
+    db.session.delete(item)
     db.session.commit()
     return ("", 204)
 
@@ -550,13 +594,16 @@ def credit_book():
 
 @app.route("/credit/<int:account_id>/payment", methods=["POST"])
 def update_credit_payment(account_id):
+    denied = require_role("admin", "manager", "account_officer")
+    if denied:
+        return denied
     acct = CreditAccount.query.get_or_404(account_id)
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"ok": False, "error": "A JSON object is required"}), 400
 
     action = data.get("action")
-    undo = CreditPaymentUndo.query.get(acct.id)
+    undo = db.session.get(CreditPaymentUndo, acct.id)
     if action == "mark-paid":
         if acct.balance <= 0:
             return jsonify({"ok": False, "error": "This account has no outstanding balance"}), 409
@@ -683,10 +730,83 @@ def create_customer_account():
     return jsonify({"ok": True, "id": customer.id, "name": customer.name}), 201
 
 
+@app.route("/api/customers")
+def search_customers():
+    query = (request.args.get("q") or "").strip().lower()
+    customers = CustomerAccount.query.order_by(CustomerAccount.name.asc()).all()
+    matches = [
+        {
+            "id": customer.id,
+            "name": customer.name,
+            "phone": customer.phone or "",
+        }
+        for customer in customers
+        if not query or query in customer.name.lower() or query in (customer.phone or "").lower()
+    ]
+    return jsonify(matches[:20])
+
+
+@app.route("/api/staff")
+def search_staff():
+    query = (request.args.get("q") or "").strip().lower()
+    accounts = UserAccount.query.order_by(UserAccount.name.asc()).all()
+    matches = [
+        {"id": account.id, "name": account.name, "role": account.role}
+        for account in accounts
+        if not query or query in account.name.lower() or query in account.role.lower()
+    ]
+    return jsonify(matches[:30])
+
+
+@app.route("/customers-directory")
+def customers_directory():
+    customers = CustomerAccount.query.order_by(CustomerAccount.name.asc()).all()
+    rows = []
+    for customer in customers:
+        receipts = ReceiptRecord.query.filter(
+            (ReceiptRecord.customer_account_id == customer.id)
+            | (db.func.lower(ReceiptRecord.customer) == customer.name.lower())
+        ).all()
+        items_bought = sum(receipt.items or 0 for receipt in receipts)
+        gifts = []
+        for receipt in receipts:
+            if receipt.gift_metadata:
+                try:
+                    metadata = json.loads(receipt.gift_metadata)
+                    if metadata:
+                        gifts.append({
+                            "receipt": receipt.number,
+                            "recipient": metadata.get("recipient_name") or "",
+                            "note": metadata.get("gift_note") or "",
+                            "is_gift": bool(metadata.get("is_gift")),
+                        })
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    pass
+        rows.append({
+            "id": customer.id,
+            "name": customer.name,
+            "phone": customer.phone or "",
+            "email": customer.email or "",
+            "receipt_count": len(receipts),
+            "items_bought": items_bought,
+            "total_spend": sum(receipt.total or 0 for receipt in receipts),
+            "gifts": [gift for gift in gifts if gift["is_gift"]],
+        })
+    return render_template(
+        "customers.html",
+        date=datetime.now().strftime("%A, %d %B %Y"),
+        active_route=request.path,
+        customers=rows,
+    )
+
+
 @app.route("/accounts", methods=["POST"])
 def create_user_account():
+    denied = require_role("admin", "manager")
+    if denied:
+        return denied
     data = request.get_json(silent=True) if request.is_json else request.form
-    if not isinstance(data, dict):
+    if not hasattr(data, "get"):
         return jsonify({"ok": False, "error": "Invalid account data"}), 400
     name = (data.get("name") or "").strip()
     email = (data.get("email") or "").strip().lower()
@@ -711,6 +831,9 @@ def create_user_account():
 
 @app.route("/credit/create", methods=["POST"])
 def create_credit_account():
+    denied = require_role("admin", "manager", "account_officer")
+    if denied:
+        return denied
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"ok": False, "error": "A JSON object is required"}), 400
@@ -826,7 +949,15 @@ def write_receipt():
             status_label = "Paid"
 
         phone = (data.get("phone") or "").strip()
-        customer_account = CustomerAccount.query.filter(db.func.lower(CustomerAccount.name) == customer.lower()).first()
+        customer_account = None
+        customer_account_id = data.get("customer_account_id")
+        if customer_account_id not in (None, ""):
+            try:
+                customer_account = db.session.get(CustomerAccount, int(customer_account_id))
+            except (TypeError, ValueError):
+                customer_account = None
+        if customer_account is None:
+            customer_account = CustomerAccount.query.filter(db.func.lower(CustomerAccount.name) == customer.lower()).first()
         if customer != "Walk-in Customer" and customer_account is None:
             customer_account = CustomerAccount(
                 name=customer,
@@ -841,7 +972,13 @@ def write_receipt():
         line_items = data.get("line_items")
         if not isinstance(line_items, list):
             line_items = []
+        gift_metadata = {
+            "is_gift": bool(data.get("is_gift")),
+            "recipient_name": (data.get("recipient_name") or "").strip(),
+            "gift_note": (data.get("gift_note") or "").strip(),
+        }
         receipt_details = json.dumps(line_items, ensure_ascii=False)
+        gift_metadata_json = json.dumps(gift_metadata, ensure_ascii=False)
         due_date_value = parse_due_date(data.get("due_date"))
         linked_account_id = None
         if owing > 0 and submit_action != "send_for_confirmation":
@@ -888,7 +1025,8 @@ def write_receipt():
             credit_account_id = linked_account_id,
             customer_account_id=customer_account.id if customer_account else None,
             details=receipt_details,
-            created_by=session.get("user_name") or (data.get("created_by") or "").strip() or None,
+            gift_metadata=gift_metadata_json,
+            created_by=(data.get("created_by") or "").strip() or session.get("user_name") or None,
         )
 
         db.session.add(receipt)
@@ -913,6 +1051,7 @@ def write_receipt():
         iso_date=now.date().isoformat(),
         display_date=now.strftime("%d %b %Y"),
         staff_accounts=UserAccount.query.order_by(UserAccount.name.asc()).all(),
+        customers=CustomerAccount.query.order_by(CustomerAccount.name.asc()).all(),
         pricebook_items=[{
             "id": item.id,
             "name": item.name,
@@ -940,7 +1079,8 @@ def confirm_receipt(receipt_id):
 
     if receipt.status != "pending":
         return jsonify({"ok": False, "error": "Already checked"}), 409
-    was_owing = receipt.owing
+    prior_paid = receipt.paid
+    prior_owing = receipt.owing
 
     if action == "paid":
         requested_paid = parse_non_negative_whole_amount(data.get("paid"))
@@ -956,10 +1096,10 @@ def confirm_receipt(receipt_id):
         receipt.status = "credit" if receipt.owing > 0 else "paid"
         receipt.status_label = "Credit" if receipt.owing > 0 else "Paid"
 
-    if (action == "issue" or (action == "paid" and receipt.owing > 0)) and was_owing > 0:
-        due_date_text = (datetime.now() + timedelta(days=30)).strftime("%d %b %Y")
+    if (action == "issue" or (action == "paid" and receipt.owing > 0)) and prior_owing > 0:
         account = CreditAccount.query.filter(db.func.lower(CreditAccount.customer) == receipt.customer.lower()).first()
         if account is None:
+            due_date_text = (datetime.now() + timedelta(days=30)).strftime("%d %b %Y")
             account = CreditAccount(
                 customer=receipt.customer,
                 company=receipt.customer,
@@ -973,7 +1113,7 @@ def confirm_receipt(receipt_id):
             db.session.flush()
         receipt.credit_account_id = account.id
         account.taken += receipt.total
-        account.paid += receipt.paid
+        account.paid += max(0, receipt.paid - prior_paid)
         account.balance += receipt.owing
         account.status, account.status_label = credit_status_for_due_date(account.due_date)
         account.due_label = account.status_label
@@ -987,7 +1127,6 @@ def confirm_receipt(receipt_id):
         "owing": receipt.owing,
     }), 200
 
-init_db()
-
 if __name__ == "__main__":
-    app.run(debug=True, use_reloader=False)
+    init_db()
+    app.run(debug=os.environ.get("FLASK_DEBUG", "").lower() in ("1", "true", "yes"), use_reloader=False)

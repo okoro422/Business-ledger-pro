@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Credit &amp; Debtors Book | Bizledger Pro</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/csrf.js" defer></script>
 </head>
 <body>
     <div class="app-shell">
@@ -20,6 +22,7 @@
                 <li class="sidebar-item"><a href="/receipt" class="sidebar-link {% if active_route == '/receipt' %}active{% endif %}">Write Receipt</a></li>
                 <li class="sidebar-item"><a href="/credit" class="sidebar-link active" aria-current="page"><span>Credit &amp; Debtors book</span><span class="nav-badge">{{ sidebar_credit_count }}</span></a></li>
                 <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link {% if active_route == '/sales-archives' %}active{% endif %}"><span>Sales &amp; Receipt Archives</span><span class="nav-badge">{{ sidebar_receipt_count }}</span></a></li>
+                <li class="sidebar-item"><a href="/customers-directory" class="sidebar-link">Customers</a></li>
                 <li class="sidebar-item"><a href="/create-account" class="sidebar-link">Create Account</a></li>
             </ul>
             <div class="aside-bottom">
