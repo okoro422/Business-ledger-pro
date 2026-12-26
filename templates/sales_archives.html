@@ -36,10 +36,7 @@
                 <li class="sidebar-item"><a href="/customers-directory" class="sidebar-link">Customers</a></li>
                 <li class="sidebar-item"><a href="/create-account" class="sidebar-link">Create Account</a></li>
             </ul>
-            <div class="aside-bottom">
-                <p class="company-name">AO</p>
-                <div class="rank-container"><h4>Account Office</h4><p class="place">Kano, Nigeria</p></div>
-            </div>
+            {% include "_sidebar_footer.html" %}
         </aside>
         <button type="button" class="sidebar-backdrop" aria-label="Close navigation" tabindex="-1"></button>
 
@@ -182,9 +179,9 @@
           const cells = row.querySelectorAll("td");
           const printWindow = window.open("", "_blank", "width=900,height=700");
           if (!printWindow) return;
-          printWindow.document.write(`<!doctype html><html><head><title>Invoice ${cells[0].textContent}</title><style>
+          printWindow.document.write(`<!doctype html><html><head><title>Invoice ${cells[0].textContent}</title>          <style>
             body{font-family:Arial,sans-serif;color:#172033;padding:48px}.invoice-head{display:flex;justify-content:space-between;border-bottom:2px solid #172033;padding-bottom:20px}h1{margin:0}.meta{margin:30px 0}table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #ddd;text-align:left}.amount{text-align:right}.total{font-size:20px;font-weight:bold}
-          </style></head><body><div class="invoice-head"><div><strong>Bizledger Pro</strong><br>Operations and Accounts</div><h1>INVOICE</h1></div>
+          </style></head><body><div class="invoice-head"><div><strong>{{ business_info.name }}</strong><br>Contact / Representative: {{ business_info.representative }}<br>Phone: {{ business_info.phone }}<br>{{ business_info.address }}</div><h1>INVOICE</h1></div>
           <div class="meta"><strong>${cells[0].textContent}</strong><br>${cells[1].textContent}<br>${cells[2].textContent}</div>
           <table><thead><tr><th>Receipt</th><th>Items</th><th>Mode</th><th class="amount">Total</th><th class="amount">Paid</th><th class="amount">Owing</th></tr></thead>
           <tbody><tr><td>${cells[0].textContent}</td><td>${cells[3].textContent}</td><td>${cells[4].textContent}</td><td class="amount">₦${cells[5].textContent}</td><td class="amount">₦${cells[6].textContent}</td><td class="amount">${cells[7].textContent === "—" ? "—" : "₦" + cells[7].textContent}</td></tr></tbody></table>

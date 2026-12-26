@@ -46,13 +46,7 @@
                 <li class="sidebar-item"><a href="/customers-directory" class="sidebar-link {% if active_route == '/customers-directory' %}active{% endif %}">Customers</a></li>
                 <li class="sidebar-item"><a href="/create-account" class="sidebar-link {% if active_route == '/create-account' %}active{% endif %}">Create Account</a></li>
             </ul>
-            <div class="aside-bottom">
-                <p class="company-name">AO</p>
-                <div class="rank-container">
-                    <h4>Account Office</h4>
-                    <p class="place">Kano, Nigeria</p>
-                </div>
-            </div>
+            {% include "_sidebar_footer.html" %}
         </aside>
         <button type="button" class="sidebar-backdrop" aria-label="Close navigation" tabindex="-1"></button>
 
@@ -242,7 +236,12 @@
         </div>
         <div class="receipt-paper professional-invoice">
             <header class="invoice-header">
-                <img class="invoice-letterhead" src="/static/invoice-header.jpg" alt="OMAK Resources Nigeria letterhead">
+                <div class="business-letterhead">
+                    <strong>{{ business_info.name }}</strong>
+                    <span>Contact / Representative: {{ business_info.representative }}</span>
+                    <span>Phone: {{ business_info.phone }}</span>
+                    <span>{{ business_info.address }}</span>
+                </div>
                 <div class="invoice-title">
                     <h1>INVOICE</h1>
                     <strong id="preview-receipt-no">{{ receipt_no }}</strong>
@@ -733,31 +732,12 @@
       }
 
       async function letterheadRaster() {
-        const image = new Image();
-        image.src = "/static/invoice-header.jpg";
-        await image.decode();
-        const width = 384;
-        const height = Math.max(1, Math.round(image.height * width / image.width));
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        context.fillStyle = "#fff";
-        context.fillRect(0, 0, width, height);
-        context.drawImage(image, 0, 0, width, height);
-        const pixels = context.getImageData(0, 0, width, height).data;
-        const bytesPerRow = width / 8;
-        const raster = new Uint8Array(bytesPerRow * height);
-        for (let y = 0; y < height; y += 1) {
-          for (let x = 0; x < width; x += 1) {
-            const i = (y * width + x) * 4;
-            const gray = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
-            if (gray < 180) raster[y * bytesPerRow + Math.floor(x / 8)] |= 0x80 >> (x % 8);
-          }
-        }
-        const widthBytes = bytesPerRow;
-        const header = new Uint8Array([0x1d, 0x76, 0x30, 0x00, widthBytes & 0xff, (widthBytes >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff]);
-        return concatBytes([header, raster, new Uint8Array([0x0a])]);
+        return escPosText(
+          "{{ business_info.name }}\n" +
+          "Contact / Representative: {{ business_info.representative }}\n" +
+          "Phone: {{ business_info.phone }}\n" +
+          "{{ business_info.address }}\n\n"
+        );
       }
 
       document.getElementById("bluetooth-print-receipt").addEventListener("click", async () => {

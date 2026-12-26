@@ -14,6 +14,13 @@ app = Flask(__name__)
 basedir = os.path.abspath(os.path.dirname(__file__))
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(basedir, "bizledger.db")
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["BUSINESS_NAME"] = os.environ.get("BUSINESS_NAME", "OMAK RESOURCES NIG. CO.")
+app.config["BUSINESS_REPRESENTATIVE"] = os.environ.get("BUSINESS_REPRESENTATIVE", "KIGSLEY OKORIE")
+app.config["BUSINESS_PHONE"] = os.environ.get("BUSINESS_PHONE", "08033175887")
+app.config["BUSINESS_ADDRESS"] = os.environ.get(
+    "BUSINESS_ADDRESS",
+    "Block C9, Shop 34, Garki Modern Market, Abuja, Nigeria",
+)
 local_run = __name__ == "__main__"
 secret_key = os.environ.get("BIZLEDGER_SECRET_KEY")
 if not secret_key:
@@ -213,10 +220,28 @@ def init_db_command():
 
 @app.context_processor
 def inject_sidebar_counts():
+    user = db.session.get(UserAccount, session.get("user_id")) if session.get("user_id") else None
+    name = (user.name if user else session.get("user_name") or "").strip() or "Signed-in User"
+    role = (user.role if user else session.get("user_role") or "").strip() or "Staff"
+    address = (user.address if user else "").strip() if user else ""
+    parts = [part for part in name.split() if part]
+    initials = "".join(part[0] for part in parts[:2]).upper() or "SU"
     return {
         "sidebar_credit_count": CreditAccount.query.count(),
         "sidebar_receipt_count": ReceiptRecord.query.count(),
-        "current_user": db.session.get(UserAccount, session.get("user_id")) if session.get("user_id") else None,
+        "current_user": user,
+        "sidebar_user": {
+            "initials": initials,
+            "name": name,
+            "role": role,
+            "location": address or "Location not set",
+        },
+        "business_info": {
+            "name": app.config["BUSINESS_NAME"],
+            "representative": app.config["BUSINESS_REPRESENTATIVE"],
+            "phone": app.config["BUSINESS_PHONE"],
+            "address": app.config["BUSINESS_ADDRESS"],
+        },
         "csrf_token": get_csrf_token,
     }
 
@@ -264,7 +289,12 @@ def validate_csrf():
 
 
 def current_role():
-    return (session.get("user_role") or "").strip().lower().replace("-", "_").replace(" ", "_")
+    role = (session.get("user_role") or "").strip().lower().replace("-", "_").replace(" ", "_")
+    return {
+        "administrator": "admin",
+        "account_officer": "account_officer",
+        "sales_officer": "sales_officer",
+    }.get(role, role)
 
 
 def require_role(*roles):

@@ -36,10 +36,7 @@
             <li class="sidebar-item"><a href="/customers-directory" class="sidebar-link">Customers</a></li>
             <li class="sidebar-item"><a href="/create-account" class="sidebar-link active" aria-current="page">Create Account</a></li>
         </ul>
-        <div class="aside-bottom">
-            <p class="company-name">AO</p>
-            <div class="rank-container"><h4>Account Office</h4><p class="place">Kano, Nigeria</p></div>
-        </div>
+        {% include "_sidebar_footer.html" %}
     </aside>
     <button type="button" class="sidebar-backdrop" aria-label="Close navigation" tabindex="-1"></button>
 
@@ -61,7 +58,7 @@
                         <p>Purchases will be retained under this customer's name.</p>
                     </div>
                 </header>
-                <form id="customer-account-form" class="account-form">
+                <form id="customer-account-form" class="account-form" action="/customers" method="post">
                     <div class="account-form-grid">
                         <div class="field-group"><label for="customer-name">Customer name *</label><input id="customer-name" name="name" class="search-input" required></div>
                         <div class="field-group"><label for="customer-phone">Phone number</label><input id="customer-phone" name="phone" type="tel" class="search-input"></div>
@@ -97,16 +94,16 @@
                 <header class="create-account-card-head">
                     <div>
                         <p class="account-modal-eyebrow">Account setup</p>
-                        <h3>New account details</h3>
-                        <p>Frontend ready for backend integration.</p>
+                        <h3>Staff / Worker Account</h3>
+                        <p>This creates a login-enabled staff account.</p>
                     </div>
                 </header>
-                <form id="create-account-page-form" class="account-form">
+                <form id="create-account-page-form" class="account-form" action="/accounts" method="post">
                     <div class="account-form-grid">
                         <div class="field-group"><label for="account-name">Account name *</label><input id="account-name" name="name" class="search-input" required></div>
                         <div class="field-group"><label for="account-email">Email address *</label><input id="account-email" name="email" type="email" class="search-input" required></div>
                         <div class="field-group"><label for="account-phone">Phone number</label><input id="account-phone" name="phone" type="tel" class="search-input"></div>
-                        <div class="field-group"><label for="account-role">Account role *</label><select id="account-role" name="role" class="search-input" required><option value="">Select role</option><option>Administrator</option><option>Account Officer</option><option>Sales Officer</option><option>Customer</option></select></div>
+                        <div class="field-group"><label for="account-role">Staff role *</label><select id="account-role" name="role" class="search-input" required><option value="">Select role</option><option>Administrator</option><option>Manager</option><option>Account Officer</option><option>Sales Officer</option></select></div>
                         <div class="field-group"><label for="account-password">Password *</label><input id="account-password" name="password" type="password" minlength="6" class="search-input" required></div>
                         <div class="field-group account-form-full"><label for="account-address">Address</label><textarea id="account-address" name="address" class="search-input" rows="3"></textarea></div>
                     </div>
