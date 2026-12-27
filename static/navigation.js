@@ -37,10 +37,23 @@
 
   const asideBottom = shell.querySelector(".aside-bottom");
   if (asideBottom && !asideBottom.querySelector(".logout-form")) {
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfElement = document.querySelector("[data-csrf-token]");
+    const csrfToken =
+      (csrfMeta && csrfMeta.content) ||
+      (csrfElement && csrfElement.dataset.csrfToken) ||
+      document.body.dataset.csrfToken ||
+      document.documentElement.dataset.csrfToken ||
+      "";
     const form = document.createElement("form");
     form.className = "logout-form";
     form.method = "post";
     form.action = "/logout";
+    const csrfInput = document.createElement("input");
+    csrfInput.type = "hidden";
+    csrfInput.name = "_csrf_token";
+    csrfInput.value = csrfToken;
+    form.appendChild(csrfInput);
     const button = document.createElement("button");
     button.type = "submit";
     button.className = "btn btn-secondary btn-compact";
