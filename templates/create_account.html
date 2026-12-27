@@ -154,8 +154,20 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.fromEntries(new FormData(form).entries()))
       });
-      const result = await response.json();
-      if (!response.ok || !result.ok) throw new Error(result.error || "Could not create account.");
+      const responseText = await response.text();
+      let result = {};
+      try {
+        result = responseText ? JSON.parse(responseText) : {};
+      } catch (error) {
+        result = {};
+      }
+      if (!response.ok || !result.ok) {
+        const serverMessage =
+          (result && result.error) ||
+          (responseText && responseText.trim()) ||
+          `Could not create account (${response.status}).`;
+        throw new Error(serverMessage);
+      }
       status.textContent = `Account created for ${result.name}.`;
       form.reset();
     } catch (error) {
