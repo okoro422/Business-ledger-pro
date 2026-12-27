@@ -54,6 +54,30 @@
     csrfInput.name = "_csrf_token";
     csrfInput.value = csrfToken;
     form.appendChild(csrfInput);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      let token = "";
+      try {
+        if (window.bizledgerCsrf && typeof window.bizledgerCsrf.ensureToken === "function") {
+          token = await window.bizledgerCsrf.ensureToken(true);
+        } else {
+          const response = await fetch("/api/csrf", { credentials: "same-origin", cache: "no-store" });
+          if (response.ok) {
+            const data = await response.json();
+            token = data && data.csrf_token ? String(data.csrf_token).trim() : "";
+          }
+        }
+      } catch (_) {
+        token = csrfInput.value;
+      }
+      if (!token) {
+        token = csrfInput.value;
+      }
+      if (token) {
+        csrfInput.value = token;
+        form.submit();
+      }
+    });
     const button = document.createElement("button");
     button.type = "submit";
     button.className = "btn btn-secondary btn-compact";
