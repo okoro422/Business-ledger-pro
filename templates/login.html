@@ -28,6 +28,10 @@
         <form method="post" class="account-form">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <div class="field-group">
+                <label for="company">Company code (if needed)</label>
+                <input id="company" name="company" class="search-input" autocomplete="organization">
+            </div>
+            <div class="field-group">
                 <label for="email">Email address</label>
                 <input id="email" name="email" type="email" class="search-input" required autocomplete="email">
             </div>
@@ -37,6 +41,7 @@
             </div>
             <button type="submit" class="btn btn-primary">Sign in</button>
         </form>
+        <a class="panel-link" href="/signup">Register a new company</a>
     </main>
 </body>
 </html>

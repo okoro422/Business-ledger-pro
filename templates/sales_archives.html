@@ -35,6 +35,7 @@
                 <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link active" aria-current="page"><span>Sales &amp; Receipt Archives</span><span class="nav-badge">{{ sidebar_receipt_count }}</span></a></li>
                 <li class="sidebar-item"><a href="/customers-directory" class="sidebar-link">Customers</a></li>
                 <li class="sidebar-item"><a href="/create-account" class="sidebar-link">Create Account</a></li>
+                {% if current_user and current_user.role|lower == 'admin' %}<li class="sidebar-item"><a href="/settings" class="sidebar-link">Settings</a></li>{% endif %}
             </ul>
             {% include "_sidebar_footer.html" %}
         </aside>

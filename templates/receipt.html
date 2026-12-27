@@ -45,6 +45,7 @@
                 </li>
                 <li class="sidebar-item"><a href="/customers-directory" class="sidebar-link {% if active_route == '/customers-directory' %}active{% endif %}">Customers</a></li>
                 <li class="sidebar-item"><a href="/create-account" class="sidebar-link {% if active_route == '/create-account' %}active{% endif %}">Create Account</a></li>
+                {% if current_user and current_user.role|lower == 'admin' %}<li class="sidebar-item"><a href="/settings" class="sidebar-link">Settings</a></li>{% endif %}
             </ul>
             {% include "_sidebar_footer.html" %}
         </aside>

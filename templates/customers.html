@@ -32,6 +32,7 @@
             <li class="sidebar-item"><a href="/credit" class="sidebar-link">Credit &amp; Debtors book</a></li>
             <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link">Sales &amp; Receipt Archives</a></li>
             <li class="sidebar-item"><a href="/create-account" class="sidebar-link">Create Account</a></li>
+            {% if current_user and current_user.role|lower == 'admin' %}<li class="sidebar-item"><a href="/settings" class="sidebar-link">Settings</a></li>{% endif %}
         </ul>
         {% include "_sidebar_footer.html" %}
     </aside>

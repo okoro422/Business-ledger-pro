@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings | Bizledger Pro</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/csrf.js" defer></script>
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="primary-sidebar">
+        <div class="sidebar-header"><p class="brand-title">Bizledger pro</p><p class="brand-sub">OPERATIONS AND ACCOUNTS</p></div>
+        <ul class="sidebar-list">
+            <li class="sidebar-item"><a href="/dashboard" class="sidebar-link">Executive Dashboard</a></li>
+            <li class="sidebar-item"><a href="/create-account" class="sidebar-link">Create Account</a></li>
+            <li class="sidebar-item"><a href="/settings" class="sidebar-link active" aria-current="page">Settings</a></li>
+        </ul>
+        {% include "_sidebar_footer.html" %}
+    </aside>
+    <main class="main-content">
+        <nav class="topbar"><header class="page-header"><div class="project-name"><h2>Settings</h2><p>{{ company.name }}</p></div></header></nav>
+        <section class="create-account-page">
+            <article class="panel-card">
+                <h3>Company Profile</h3>
+                <form method="post" class="account-form">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <div class="field-group"><label>Name</label><input name="name" class="search-input" value="{{ company.name }}" required></div>
+                    <div class="field-group"><label>Phone</label><input name="phone" class="search-input" value="{{ company.phone or '' }}"></div>
+                    <div class="field-group"><label>Address</label><textarea name="address" class="search-input">{{ company.address or '' }}</textarea></div>
+                    <div class="field-group"><label>Currency</label><input name="currency" class="search-input" value="{{ company.currency }}"></div>
+                    <div class="field-group"><label>Locale</label><input name="locale" class="search-input" value="{{ company.locale }}"></div>
+                    <button class="btn btn-primary">Save profile</button>
+                </form>
+            </article>
+            <article class="panel-card">
+                <h3>Team &amp; Roles</h3>
+                <p><a href="/create-account" class="btn btn-secondary">Manage/create accounts</a></p>
+                {% for member in team %}<p>{{ member.name }} — {{ member.role }}</p>{% endfor %}
+            </article>
+            <article class="panel-card"><h3>App &amp; PWA</h3><p>Use the browser menu to install this app. To clear cached app files, open browser/site settings and clear site data, then reload.</p><button type="button" class="btn btn-secondary" onclick="location.reload()">Reload app</button></article>
+            <article class="panel-card"><h3>Security &amp; Session</h3><p>You are signed in as {{ current_user.name if current_user else 'a user' }}. Sign out is CSRF protected.</p></article>
+            <article class="panel-card">
+                <h3>Danger Zone</h3>
+                <button type="button" class="btn btn-secondary" id="open-reset">Reset Company Data</button>
+                <div id="reset-step-one" hidden>
+                    <p>Reset ledger/business data for {{ company.name }}?</p>
+                    <label><input type="checkbox" id="reset-ack"> I understand this cannot be undone.</label>
+                    <button type="button" class="btn btn-primary" id="reset-next">Continue</button>
+                </div>
+                <form id="reset-step-two" method="post" action="/settings/reset-data" hidden>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="acknowledged" value="yes">
+                    <div class="field-group"><label for="confirmation">Type RESET</label><input id="confirmation" name="confirmation" class="search-input" required></div>
+                    <div class="field-group"><label for="password">Current admin password</label><input id="password" name="password" type="password" class="search-input" required></div>
+                    <button type="submit" class="btn btn-secondary">Permanently reset company data</button>
+                </form>
+                <p id="reset-status" role="status"></p>
+            </article>
+        </section>
+    </main>
+</div>
+<script>
+const openReset=document.getElementById("open-reset"), stepOne=document.getElementById("reset-step-one"), stepTwo=document.getElementById("reset-step-two");
+openReset.addEventListener("click",()=>{stepOne.hidden=false;});
+document.getElementById("reset-next").addEventListener("click",()=>{if(!document.getElementById("reset-ack").checked){document.getElementById("reset-status").textContent="Acknowledgment is required.";return;}stepOne.hidden=true;stepTwo.hidden=false;});
+stepTwo.addEventListener("submit",async(e)=>{
+ e.preventDefault(); const status=document.getElementById("reset-status");
+ const response=await fetch("/settings/reset-data",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({acknowledged:"yes",confirmation:document.getElementById("confirmation").value,password:document.getElementById("password").value})});
+ let result={}; try{result=await response.json();}catch(_){ }
+ status.textContent=result.error || (result.ok ? "Company data reset." : "Reset failed.");
+});
+</script>
+<script src="/static/navigation.js"></script>
+</body>
+</html>

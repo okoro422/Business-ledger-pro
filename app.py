@@ -39,6 +39,25 @@ app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", ""
 db = SQLAlchemy(app)
 
 
+class Company(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(160), nullable=False)
+    slug = db.Column(db.String(80), nullable=False, unique=True)
+    phone = db.Column(db.String(40), nullable=True)
+    address = db.Column(db.String(300), nullable=True)
+    currency = db.Column(db.String(20), nullable=False, default="NGN")
+    locale = db.Column(db.String(20), nullable=False, default="en-NG")
+    created_at = db.Column(db.String(30), nullable=False, default=lambda: datetime.now().strftime("%d %b %Y"))
+
+
+class CompanyResetAudit(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    company_id = db.Column(db.Integer, db.ForeignKey("company.id"), nullable=False, index=True)
+    reset_by = db.Column(db.String(120), nullable=False)
+    counts = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.String(30), nullable=False, default=lambda: datetime.now().strftime("%d %b %Y %H:%M"))
+
+
 @app.after_request
 def add_service_worker_headers(response):
     if request.path == "/static/sw.js":
@@ -49,6 +68,7 @@ def add_service_worker_headers(response):
 
 class PricebookItem(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+    company_id = db.Column(db.Integer, db.ForeignKey("company.id"), nullable=False, index=True)
     name = db.Column(db.String(150), nullable=False)
     sku = db.Column(db.String(60), nullable=False, default="_")
     category = db.Column(db.String(80), nullable=False, default="General")
@@ -64,6 +84,7 @@ class PricebookItem(db.Model):
 
 class CreditAccount(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+    company_id = db.Column(db.Integer, db.ForeignKey("company.id"), nullable=False, index=True)
     customer = db.Column(db.String(120), nullable=False)
     company = db.Column(db.String(160), nullable=False, default="Musa Beauty Store, Monday Market")
     phone = db.Column(db.String(40), nullable=False, default="09068007756")
@@ -79,6 +100,7 @@ class CreditAccount(db.Model):
 
 class CreditPaymentUndo(db.Model):
     account_id = db.Column(db.Integer, db.ForeignKey("credit_account.id"), primary_key=True)
+    company_id = db.Column(db.Integer, db.ForeignKey("company.id"), nullable=False, index=True)
     paid = db.Column(db.Integer, nullable=False)
     balance = db.Column(db.Integer, nullable=False)
     due_label = db.Column(db.String(40), nullable=False)
@@ -87,6 +109,7 @@ class CreditPaymentUndo(db.Model):
 
 class ReceiptRecord(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+    company_id = db.Column(db.Integer, db.ForeignKey("company.id"), nullable=False, index=True)
     number = db.Column(db.String(40), nullable=False, default="RCT-2416")
     date = db.Column(db.String(30), nullable=False, default="07 Dec 2026")
     customer = db.Column(db.String(120), nullable=False, default="Musa Beauty Store")
@@ -108,8 +131,9 @@ class ReceiptRecord(db.Model):
 
 class UserAccount(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+    company_id = db.Column(db.Integer, db.ForeignKey("company.id"), nullable=False, index=True)
     name = db.Column(db.String(120), nullable=False)
-    email = db.Column(db.String(180), nullable=False, unique=True)
+    email = db.Column(db.String(180), nullable=False)
     phone = db.Column(db.String(40), nullable=True)
     role = db.Column(db.String(60), nullable=False)
     address = db.Column(db.String(300), nullable=True)
@@ -118,6 +142,7 @@ class UserAccount(db.Model):
 
 class CustomerAccount(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+    company_id = db.Column(db.Integer, db.ForeignKey("company.id"), nullable=False, index=True)
     name = db.Column(db.String(120), nullable=False)
     phone = db.Column(db.String(40), nullable=True)
     email = db.Column(db.String(180), nullable=True)
@@ -204,9 +229,34 @@ def ensure_pricebook_columns():
     db.session.commit()
 
 
+def ensure_tenant_columns():
+    tables = ("pricebook_item", "credit_account", "credit_payment_undo", "receipt_record",
+              "user_account", "customer_account")
+    for table in tables:
+        columns = db.session.execute(text(f"PRAGMA table_info({table})")).fetchall()
+        if not columns:
+            continue
+        if "company_id" not in {row[1] for row in columns}:
+            db.session.execute(text(
+                f"ALTER TABLE {table} ADD COLUMN company_id INTEGER"
+            ))
+    db.session.commit()
+    company = Company.query.filter_by(slug="default-company").first()
+    if company is None:
+        company = Company(name="Default Company", slug="default-company")
+        db.session.add(company)
+        db.session.flush()
+    for table in tables:
+        db.session.execute(text(
+            f'UPDATE "{table}" SET company_id = :company_id WHERE company_id IS NULL'
+        ), {"company_id": company.id})
+    db.session.commit()
+
+
 def init_db():
     with app.app_context():
         db.create_all()
+        ensure_tenant_columns()
         ensure_receipt_credit_account_column()
         ensure_pricebook_columns()
 
@@ -226,10 +276,15 @@ def inject_sidebar_counts():
     address = (user.address if user else "").strip() if user else ""
     parts = [part for part in name.split() if part]
     initials = "".join(part[0] for part in parts[:2]).upper() or "SU"
+    company_id = current_company_id()
+    company = db.session.get(Company, company_id) if company_id else None
+    credit_count = CreditAccount.query.filter_by(company_id=company_id).count() if company_id else 0
+    receipt_count = ReceiptRecord.query.filter_by(company_id=company_id).count() if company_id else 0
     return {
-        "sidebar_credit_count": CreditAccount.query.count(),
-        "sidebar_receipt_count": ReceiptRecord.query.count(),
+        "sidebar_credit_count": credit_count,
+        "sidebar_receipt_count": receipt_count,
         "current_user": user,
+        "current_company": company,
         "sidebar_user": {
             "initials": initials,
             "name": name,
@@ -250,6 +305,7 @@ def inject_sidebar_counts():
 def require_login():
     public_endpoints = {
         "login",
+        "signup",
         "static",
     }
     if request.endpoint in public_endpoints:
@@ -297,6 +353,18 @@ def current_role():
     }.get(role, role)
 
 
+def current_company_id():
+    return session.get("company_id")
+
+
+def tenant_required():
+    company_id = current_company_id()
+    if not company_id:
+        session.clear()
+        return jsonify({"ok": False, "error": "Company session required"}), 401
+    return None
+
+
 def require_role(*roles):
     allowed = {role.lower().replace("-", "_").replace(" ", "_") for role in roles}
     if current_role() not in allowed:
@@ -319,13 +387,69 @@ def internal_error(error):
     return "Internal server error", 500
 
 
+@app.route("/signup", methods=["GET", "POST"])
+def signup():
+    if request.method == "GET":
+        return render_template("signup.html")
+    data = request.get_json(silent=True) if request.is_json else request.form
+    if not hasattr(data, "get"):
+        return jsonify({"ok": False, "error": "Invalid signup data"}), 400
+    company_name = (data.get("company_name") or "").strip()
+    slug = re.sub(r"[^a-z0-9-]+", "-", (data.get("company_code") or "").strip().lower()).strip("-")
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    if not company_name or not slug or not name or not email or len(password) < 6:
+        return jsonify({"ok": False, "error": "Company, code, name, email and a password of at least 6 characters are required"}), 400
+    if Company.query.filter(db.func.lower(Company.slug) == slug).first():
+        return jsonify({"ok": False, "error": "Company code already exists"}), 409
+    try:
+        company = Company(
+            name=company_name, slug=slug,
+            phone=(data.get("phone") or "").strip() or None,
+            address=(data.get("address") or "").strip() or None,
+            currency=(data.get("currency") or "NGN").strip().upper() or "NGN",
+            locale=(data.get("locale") or "en-NG").strip() or "en-NG",
+        )
+        db.session.add(company)
+        db.session.flush()
+        admin = UserAccount(
+            company_id=company.id, name=name, email=email,
+            phone=(data.get("phone") or "").strip() or None,
+            role="admin", address=(data.get("address") or "").strip() or None,
+            password_hash=generate_password_hash(password),
+        )
+        db.session.add(admin)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return jsonify({"ok": False, "error": "Signup could not be completed"}), 500
+    session.clear()
+    session["user_id"] = admin.id
+    session["user_name"] = admin.name
+    session["user_role"] = admin.role
+    session["company_id"] = company.id
+    if request.is_json:
+        return jsonify({"ok": True, "company_id": company.id, "company": company.name}), 201
+    return redirect(url_for("home"))
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
         data = request.get_json(silent=True) if request.is_json else request.form
         email = (data.get("email") or "").strip().lower()
         password = data.get("password") or ""
-        account = UserAccount.query.filter(db.func.lower(UserAccount.email) == email).first()
+        company_code = (data.get("company") or "").strip().lower()
+        query = UserAccount.query.filter(db.func.lower(UserAccount.email) == email)
+        if company_code:
+            query = query.join(Company, UserAccount.company_id == Company.id).filter(
+                db.func.lower(Company.slug) == company_code
+            )
+        accounts = query.all()
+        if len(accounts) > 1:
+            return (jsonify({"ok": False, "error": "Multiple companies use this email; provide company code"}), 400) if request.is_json else render_template("login.html", error="Multiple companies use this email; enter your company code")
+        account = accounts[0] if accounts else None
         if not account or not check_password_hash(account.password_hash, password):
             if request.is_json:
                 return jsonify({"ok": False, "error": "Invalid email or password"}), 401
@@ -334,6 +458,7 @@ def login():
         session["user_id"] = account.id
         session["user_name"] = account.name
         session["user_role"] = account.role
+        session["company_id"] = account.company_id
         if request.is_json:
             return jsonify({"ok": True, "name": account.name, "role": account.role})
         return redirect(url_for("home"))
@@ -347,14 +472,79 @@ def logout():
     session.clear()
     return redirect(url_for("login"))
 
+
+@app.route("/settings", methods=["GET", "POST"])
+def settings():
+    denied = require_role("admin")
+    if denied:
+        return denied
+    company_id = current_company_id()
+    company = db.session.get(Company, company_id)
+    if company is None:
+        return redirect(url_for("logout"))
+    if request.method == "POST":
+        data = request.form
+        company.name = (data.get("name") or company.name).strip()
+        company.phone = (data.get("phone") or "").strip() or None
+        company.address = (data.get("address") or "").strip() or None
+        company.currency = (data.get("currency") or "NGN").strip().upper() or "NGN"
+        company.locale = (data.get("locale") or "en-NG").strip() or "en-NG"
+        db.session.commit()
+        return redirect(url_for("settings"))
+    team = UserAccount.query.filter_by(company_id=company_id).order_by(UserAccount.name.asc()).all()
+    return render_template("settings.html", company=company, team=team)
+
+
+@app.route("/settings/reset-data", methods=["POST"])
+def reset_company_data():
+    denied = require_role("admin")
+    if denied:
+        return denied
+    company_id = current_company_id()
+    if not company_id:
+        return jsonify({"ok": False, "error": "Company session required"}), 401
+    data = request.get_json(silent=True) if request.is_json else request.form
+    acknowledgment = data.get("acknowledged")
+    if str(acknowledgment).lower() not in ("1", "true", "on", "yes"):
+        return jsonify({"ok": False, "error": "Acknowledgment is required"}), 400
+    if (data.get("confirmation") or "").strip().upper() != "RESET":
+        return jsonify({"ok": False, "error": "Type RESET to confirm"}), 400
+    admin = db.session.get(UserAccount, session.get("user_id"))
+    password = data.get("password") or ""
+    if not admin or admin.company_id != company_id or not check_password_hash(admin.password_hash, password):
+        return jsonify({"ok": False, "error": "Current admin password verification failed"}), 403
+    try:
+        counts = {
+            "pricebook": PricebookItem.query.filter_by(company_id=company_id).count(),
+            "credit_accounts": CreditAccount.query.filter_by(company_id=company_id).count(),
+            "credit_undo": CreditPaymentUndo.query.filter_by(company_id=company_id).count(),
+            "receipts": ReceiptRecord.query.filter_by(company_id=company_id).count(),
+            "customers": CustomerAccount.query.filter_by(company_id=company_id).count(),
+            "staff": UserAccount.query.filter(UserAccount.company_id == company_id, UserAccount.id != admin.id).count(),
+        }
+        for model in (PricebookItem, CreditPaymentUndo, ReceiptRecord, CreditAccount, CustomerAccount):
+            model.query.filter_by(company_id=company_id).delete(synchronize_session=False)
+        UserAccount.query.filter(UserAccount.company_id == company_id, UserAccount.id != admin.id).delete(synchronize_session=False)
+        db.session.add(CompanyResetAudit(
+            company_id=company_id,
+            reset_by=admin.email,
+            counts=json.dumps(counts, sort_keys=True),
+        ))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return jsonify({"ok": False, "error": "Data reset failed and was rolled back"}), 500
+    return jsonify({"ok": True, "counts": counts})
+
 @app.route("/")
 @app.route("/dashboard")
 def home():
     todays_date = datetime.now().strftime("%A, %d %B %Y")
     today = datetime.now().date()
-    receipts = ReceiptRecord.query.all()
-    items = PricebookItem.query.all()
-    accounts = CreditAccount.query.all()
+    company_id = current_company_id()
+    receipts = ReceiptRecord.query.filter_by(company_id=company_id).all()
+    items = PricebookItem.query.filter_by(company_id=company_id).all()
+    accounts = CreditAccount.query.filter_by(company_id=company_id).all()
 
     trend_sales = []
     trend_labels = []
@@ -445,7 +635,7 @@ def home():
 @app.route("/pricebook")
 def pricebook():
     todays_date = datetime.now().strftime("%A, %d %B %Y")
-    items = PricebookItem.query.all()
+    items = PricebookItem.query.filter_by(company_id=current_company_id()).all()
     pricebook_items = []
     for item in items:
         margin_pct = ((item.price_raw - item.cost_raw) / item.price_raw * 100) if item.price_raw else 0.0
@@ -482,7 +672,7 @@ def delete_pricebook_item(item_id):
     denied = require_role("admin", "manager")
     if denied:
         return denied
-    item = db.session.get(PricebookItem, item_id)
+    item = PricebookItem.query.filter_by(id=item_id, company_id=current_company_id()).first()
     if item is None:
         return ("", 404)
     db.session.delete(item)
@@ -492,7 +682,7 @@ def delete_pricebook_item(item_id):
 
 @app.route("/pricebook/<int:item_id>/update", methods=["POST"])
 def update_pricebook_item(item_id):
-    item = PricebookItem.query.get_or_404(item_id)
+    item = PricebookItem.query.filter_by(id=item_id, company_id=current_company_id()).first_or_404()
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"ok": False, "error": "A JSON object is required"}), 400
@@ -558,6 +748,7 @@ def add_pricebook_item():
 
     updated_at = datetime.now().strftime("%d %b %Y")
     new_item = PricebookItem(
+        company_id=current_company_id(),
         name=name, sku=sku, category=category, unit=unit,
         cost_raw=cost_raw, price_raw=price_raw,
         pack_price_raw=pack_price, dozen_price_raw=dozen_price,
@@ -584,13 +775,14 @@ def add_pricebook_item():
 
 @app.route("/credit")
 def credit_book():
-    db_accounts = CreditAccount.query.all()
+    company_id = current_company_id()
+    db_accounts = CreditAccount.query.filter_by(company_id=company_id).all()
     undo_account_ids = {
-        account_id for (account_id,) in CreditPaymentUndo.query.with_entities(CreditPaymentUndo.account_id).all()
+        account_id for (account_id,) in CreditPaymentUndo.query.filter_by(company_id=company_id).with_entities(CreditPaymentUndo.account_id).all()
     }
     accounts = []
     for acct in db_accounts:
-        account_receipts = ReceiptRecord.query.filter(
+        account_receipts = ReceiptRecord.query.filter(ReceiptRecord.company_id == company_id).filter(
             (ReceiptRecord.credit_account_id == acct.id)
             | (db.func.lower(ReceiptRecord.customer) == acct.customer.lower())
         ).order_by(ReceiptRecord.id.desc()).all()
@@ -637,13 +829,13 @@ def update_credit_payment(account_id):
     denied = require_role("admin", "manager", "account_officer")
     if denied:
         return denied
-    acct = CreditAccount.query.get_or_404(account_id)
+    acct = CreditAccount.query.filter_by(id=account_id, company_id=current_company_id()).first_or_404()
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"ok": False, "error": "A JSON object is required"}), 400
 
     action = data.get("action")
-    undo = db.session.get(CreditPaymentUndo, acct.id)
+    undo = CreditPaymentUndo.query.filter_by(account_id=acct.id, company_id=current_company_id()).first()
     if action == "mark-paid":
         if acct.balance <= 0:
             return jsonify({"ok": False, "error": "This account has no outstanding balance"}), 409
@@ -676,11 +868,13 @@ def update_credit_payment(account_id):
         return jsonify({"ok": False, "error": "Action must be 'mark-paid' or 'unpay'"}), 400
 
     linked_receipts = ReceiptRecord.query.filter(
+        ReceiptRecord.company_id == current_company_id(),
         ReceiptRecord.credit_account_id == acct.id
     ).all()
 
     if not linked_receipts:
         linked_receipts = ReceiptRecord.query.filter(
+            ReceiptRecord.company_id == current_company_id(),
             ReceiptRecord.credit_account_id.is_(None),
             db.func.lower(ReceiptRecord.customer) == acct.customer.lower(),
         ).all()
@@ -717,10 +911,11 @@ def update_credit_payment(account_id):
 
 @app.route("/create-account")
 def create_account():
-    customers = CustomerAccount.query.order_by(CustomerAccount.name.asc()).all()
+    company_id = current_company_id()
+    customers = CustomerAccount.query.filter_by(company_id=company_id).order_by(CustomerAccount.name.asc()).all()
     customer_rows = []
     for customer in customers:
-        receipts = ReceiptRecord.query.filter(
+        receipts = ReceiptRecord.query.filter(ReceiptRecord.company_id == company_id).filter(
             (ReceiptRecord.customer_account_id == customer.id)
             | (db.func.lower(ReceiptRecord.customer) == customer.name.lower())
         ).all()
@@ -755,10 +950,12 @@ def create_customer_account():
     name = (data.get("name") or "").strip()
     if not name:
         return jsonify({"ok": False, "error": "Customer name is required"}), 400
-    existing = CustomerAccount.query.filter(db.func.lower(CustomerAccount.name) == name.lower()).first()
+    company_id = current_company_id()
+    existing = CustomerAccount.query.filter_by(company_id=company_id).filter(db.func.lower(CustomerAccount.name) == name.lower()).first()
     if existing:
         return jsonify({"ok": False, "error": "A customer account with this name already exists"}), 409
     customer = CustomerAccount(
+        company_id=company_id,
         name=name,
         phone=(data.get("phone") or "").strip() or None,
         email=(data.get("email") or "").strip() or None,
@@ -773,7 +970,7 @@ def create_customer_account():
 @app.route("/api/customers")
 def search_customers():
     query = (request.args.get("q") or "").strip().lower()
-    customers = CustomerAccount.query.order_by(CustomerAccount.name.asc()).all()
+    customers = CustomerAccount.query.filter_by(company_id=current_company_id()).order_by(CustomerAccount.name.asc()).all()
     matches = [
         {
             "id": customer.id,
@@ -789,7 +986,7 @@ def search_customers():
 @app.route("/api/staff")
 def search_staff():
     query = (request.args.get("q") or "").strip().lower()
-    accounts = UserAccount.query.order_by(UserAccount.name.asc()).all()
+    accounts = UserAccount.query.filter_by(company_id=current_company_id()).order_by(UserAccount.name.asc()).all()
     matches = [
         {"id": account.id, "name": account.name, "role": account.role}
         for account in accounts
@@ -800,10 +997,11 @@ def search_staff():
 
 @app.route("/customers-directory")
 def customers_directory():
-    customers = CustomerAccount.query.order_by(CustomerAccount.name.asc()).all()
+    company_id = current_company_id()
+    customers = CustomerAccount.query.filter_by(company_id=company_id).order_by(CustomerAccount.name.asc()).all()
     rows = []
     for customer in customers:
-        receipts = ReceiptRecord.query.filter(
+        receipts = ReceiptRecord.query.filter(ReceiptRecord.company_id == company_id).filter(
             (ReceiptRecord.customer_account_id == customer.id)
             | (db.func.lower(ReceiptRecord.customer) == customer.name.lower())
         ).all()
@@ -854,9 +1052,11 @@ def create_user_account():
     password = data.get("password") or ""
     if not name or not email or not role or len(password) < 6:
         return jsonify({"ok": False, "error": "Name, email, role and a password of at least 6 characters are required"}), 400
-    if UserAccount.query.filter(db.func.lower(UserAccount.email) == email).first():
+    company_id = current_company_id()
+    if UserAccount.query.filter_by(company_id=company_id).filter(db.func.lower(UserAccount.email) == email).first():
         return jsonify({"ok": False, "error": "An account with this email already exists"}), 409
     account = UserAccount(
+        company_id=current_company_id(),
         name=name,
         email=email,
         phone=(data.get("phone") or "").strip() or None,
@@ -886,6 +1086,7 @@ def create_credit_account():
     due_value = parse_due_date(data.get("due_date"))
     due_date_text = (due_value or datetime.now() + timedelta(days=30)).strftime("%d %b %Y")
     account = CreditAccount(
+        company_id=current_company_id(),
         customer=customer,
         company=(data.get("company") or "").strip() or customer,
         phone=(data.get("phone") or "").strip() or "Not provided",
@@ -903,7 +1104,7 @@ def create_credit_account():
 
 @app.route("/sales-archives")
 def sales_archives():
-    db_receipt = ReceiptRecord.query.order_by(ReceiptRecord.id.desc()).all()
+    db_receipt = ReceiptRecord.query.filter_by(company_id=current_company_id()).order_by(ReceiptRecord.id.desc()).all()
     receipts = []
     for receipt in db_receipt:
         try:
@@ -993,13 +1194,18 @@ def write_receipt():
         customer_account_id = data.get("customer_account_id")
         if customer_account_id not in (None, ""):
             try:
-                customer_account = db.session.get(CustomerAccount, int(customer_account_id))
+                customer_account = CustomerAccount.query.filter_by(
+                    id=int(customer_account_id), company_id=current_company_id()
+                ).first()
             except (TypeError, ValueError):
                 customer_account = None
         if customer_account is None:
-            customer_account = CustomerAccount.query.filter(db.func.lower(CustomerAccount.name) == customer.lower()).first()
+            customer_account = CustomerAccount.query.filter_by(company_id=current_company_id()).filter(
+                db.func.lower(CustomerAccount.name) == customer.lower()
+            ).first()
         if customer != "Walk-in Customer" and customer_account is None:
             customer_account = CustomerAccount(
+                company_id=current_company_id(),
                 name=customer,
                 phone=phone or None,
                 created_at=datetime.now().strftime("%d %b %Y"),
@@ -1026,9 +1232,12 @@ def write_receipt():
                 due_date_value = datetime.now() + timedelta(days=30)
             due_date_text = due_date_value.strftime("%d %b %Y")
 
-            account = CreditAccount.query.filter(db.func.lower(CreditAccount.customer) == customer.lower()).first()
+            account = CreditAccount.query.filter_by(company_id=current_company_id()).filter(
+                db.func.lower(CreditAccount.customer) == customer.lower()
+            ).first()
             if account is None:
                 account = CreditAccount(
+                    company_id=current_company_id(),
                     customer=customer,
                     company=customer,
                     phone=phone or "Not provided",
@@ -1052,6 +1261,7 @@ def write_receipt():
 
         next_num = next_receipt_number()
         receipt = ReceiptRecord(
+            company_id=current_company_id(),
             number = next_num,
             date = datetime.now().strftime("%d %b %Y"),
             items = items,
@@ -1082,7 +1292,8 @@ def write_receipt():
         }),201
 
     now = datetime.now()
-    pricebook_items = PricebookItem.query.order_by(PricebookItem.name.asc()).all()
+    company_id = current_company_id()
+    pricebook_items = PricebookItem.query.filter_by(company_id=company_id).order_by(PricebookItem.name.asc()).all()
     return render_template(
         "receipt.html",
         date=now.strftime("%A, %d %B %Y"),
@@ -1090,8 +1301,8 @@ def write_receipt():
         receipt_no=next_receipt_number(),
         iso_date=now.date().isoformat(),
         display_date=now.strftime("%d %b %Y"),
-        staff_accounts=UserAccount.query.order_by(UserAccount.name.asc()).all(),
-        customers=CustomerAccount.query.order_by(CustomerAccount.name.asc()).all(),
+        staff_accounts=UserAccount.query.filter_by(company_id=company_id).order_by(UserAccount.name.asc()).all(),
+        customers=CustomerAccount.query.filter_by(company_id=company_id).order_by(CustomerAccount.name.asc()).all(),
         pricebook_items=[{
             "id": item.id,
             "name": item.name,
@@ -1102,7 +1313,7 @@ def write_receipt():
 
 @app.route("/receipt/<int:receipt_id>/confirmation", methods=["POST"])
 def confirm_receipt(receipt_id):
-    receipt = ReceiptRecord.query.get_or_404(receipt_id)
+    receipt = ReceiptRecord.query.filter_by(id=receipt_id, company_id=current_company_id()).first_or_404()
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"ok": False, "error": "A JSON object is required"}), 400
@@ -1137,10 +1348,13 @@ def confirm_receipt(receipt_id):
         receipt.status_label = "Credit" if receipt.owing > 0 else "Paid"
 
     if (action == "issue" or (action == "paid" and receipt.owing > 0)) and prior_owing > 0:
-        account = CreditAccount.query.filter(db.func.lower(CreditAccount.customer) == receipt.customer.lower()).first()
+        account = CreditAccount.query.filter_by(company_id=current_company_id()).filter(
+            db.func.lower(CreditAccount.customer) == receipt.customer.lower()
+        ).first()
         if account is None:
             due_date_text = (datetime.now() + timedelta(days=30)).strftime("%d %b %Y")
             account = CreditAccount(
+                company_id=current_company_id(),
                 customer=receipt.customer,
                 company=receipt.customer,
                 phone="Not provided",

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Company | Bizledger Pro</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/csrf.js" defer></script>
+</head>
+<body class="auth-page">
+<main class="auth-card">
+    <p class="brand-title">Bizledger pro</p>
+    <h1>Register your company</h1>
+    <form method="post" class="account-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div class="field-group"><label for="company_name">Company name *</label><input id="company_name" name="company_name" class="search-input" required></div>
+        <div class="field-group"><label for="company_code">Unique company code *</label><input id="company_code" name="company_code" class="search-input" required></div>
+        <div class="field-group"><label for="name">Admin name *</label><input id="name" name="name" class="search-input" required></div>
+        <div class="field-group"><label for="email">Admin email *</label><input id="email" name="email" type="email" class="search-input" required></div>
+        <div class="field-group"><label for="password">Password *</label><input id="password" name="password" type="password" minlength="6" class="search-input" required></div>
+        <div class="field-group"><label for="phone">Phone</label><input id="phone" name="phone" class="search-input"></div>
+        <div class="field-group"><label for="address">Address</label><textarea id="address" name="address" class="search-input"></textarea></div>
+        <button type="submit" class="btn btn-primary">Create company and admin</button>
+    </form>
+    <a class="panel-link" href="/login">Already have an account? Sign in</a>
+</main>
+</body>
+</html>
