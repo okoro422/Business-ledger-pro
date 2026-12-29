@@ -174,7 +174,7 @@
                     <div class="activity-table-wrap">
                         <table class="activity-table">
                             <thead>
-                                <tr tabindex="0" role="button" data-detail-open data-detail-eyebrow="Ledger activity" data-detail-title="{{ item.entry }}" data-detail-body="<dl><dt>Date</dt><dd>{{ item.date }}</dd><dt>Account</dt><dd>{{ item.account }}</dd><dt>Amount</dt><dd>{{ item.amount }}</dd><dt>Type</dt><dd>{{ item.entry_type }}</dd></dl>">
+                                <tr>
                                     <th scope="col">Date</th>
                                     <th scope="col">Entry</th>
                                     <th scope="col">Account</th>
@@ -184,13 +184,16 @@
                             </thead>
                             <tbody>
                                 {% for item in recent_activities %}
-                                <tr>
-                                    <td class="activity-date" data-label="Date">{{ item.date }}</td>
-                                    <td class="activity-title" data-label="Entry">{{ item.entry }}</td>
-                                    <td class="activity-account" data-label="Account">{{ item.account }}</td>
-                                    <td class="activity-amount" data-label="Amount">{{ item.amount }}</td>
+                                <tr tabindex="0" role="button" data-detail-open
+                                    data-detail-eyebrow="Ledger activity"
+                                    data-detail-title="{{ item.get('entry', '') }}"
+                                    data-detail-body="<dl><dt>Date</dt><dd>{{ item.get('date', '') }}</dd><dt>Account</dt><dd>{{ item.get('account', '') }}</dd><dt>Amount</dt><dd>{{ item.get('amount', '') }}</dd><dt>Type</dt><dd>{{ item.get('entry_type', '') }}</dd></dl>">
+                                    <td class="activity-date" data-label="Date">{{ item.get('date', '') }}</td>
+                                    <td class="activity-title" data-label="Entry">{{ item.get('entry', '') }}</td>
+                                    <td class="activity-account" data-label="Account">{{ item.get('account', '') }}</td>
+                                    <td class="activity-amount" data-label="Amount">{{ item.get('amount', '') }}</td>
                                     <td data-label="Type">
-                                        <span class="activity-badge activity-badge--{{ item.status }}">{{ item.entry_type }}</span>
+                                        <span class="activity-badge activity-badge--{{ item.get('status', '') }}">{{ item.get('entry_type', '') }}</span>
                                     </td>
                                 </tr>
                                 {% endfor %}
