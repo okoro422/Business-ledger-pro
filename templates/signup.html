@@ -9,21 +9,43 @@
     <script src="/static/csrf.js" defer></script>
 </head>
 <body class="auth-page">
-<main class="auth-card">
-    <p class="brand-title">Bizledger pro</p>
-    <h1>Register your company</h1>
-    <form method="post" class="account-form">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-        <div class="field-group"><label for="company_name">Company name *</label><input id="company_name" name="company_name" class="search-input" required></div>
-        <div class="field-group"><label for="company_code">Unique company code *</label><input id="company_code" name="company_code" class="search-input" required></div>
-        <div class="field-group"><label for="name">Admin name *</label><input id="name" name="name" class="search-input" required></div>
-        <div class="field-group"><label for="email">Admin email *</label><input id="email" name="email" type="email" class="search-input" required></div>
-        <div class="field-group"><label for="password">Password *</label><input id="password" name="password" type="password" minlength="6" class="search-input" required></div>
-        <div class="field-group"><label for="phone">Phone</label><input id="phone" name="phone" class="search-input"></div>
-        <div class="field-group"><label for="address">Address</label><textarea id="address" name="address" class="search-input"></textarea></div>
-        <button type="submit" class="btn btn-primary">Create company and admin</button>
-    </form>
-    <a class="panel-link" href="/login">Already have an account? Sign in</a>
+<main class="auth-shell auth-shell--signup">
+    <section class="auth-story" aria-hidden="true">
+        <img src="/static/icons/icon-192.png" alt="" width="72" height="72">
+        <p class="eyebrow">Business Ledger Pro</p>
+        <h1>One workspace.<br>Every ledger.</h1>
+        <p>Start with a secure company workspace and invite your team when you’re ready.</p>
+    </section>
+    <section class="auth-card" aria-labelledby="signup-title">
+        <div class="auth-card__brand"><img src="/static/icons/icon-192.png" alt="Business Ledger Pro" width="56" height="56"><div><strong>Business Ledger Pro</strong><span>Create a company workspace</span></div></div>
+        <h1 id="signup-title">Start your workspace</h1>
+        <p class="auth-card__intro">Create your company and first administrator account.</p>
+        <form method="post" class="account-form" id="signup-form" novalidate>
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <div class="auth-form-grid">
+                <div class="field-group"><label for="company_name">Company name *</label><input id="company_name" name="company_name" class="search-input" required autocomplete="organization"></div>
+                <div class="field-group"><label for="company_code">Unique company code *</label><input id="company_code" name="company_code" class="search-input" required autocomplete="off"></div>
+                <div class="field-group"><label for="name">Admin name *</label><input id="name" name="name" class="search-input" required autocomplete="name"></div>
+                <div class="field-group"><label for="email">Admin email *</label><input id="email" name="email" type="email" class="search-input" required autocomplete="email"></div>
+                <div class="field-group field-group--full"><label for="password">Password *</label><div class="password-field"><input id="password" name="password" type="password" minlength="6" class="search-input" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-toggle="password" aria-label="Show password">Show</button></div><small>At least 6 characters</small></div>
+                <div class="field-group"><label for="phone">Phone</label><input id="phone" name="phone" class="search-input" autocomplete="tel"></div>
+                <div class="field-group"><label for="address">Address</label><textarea id="address" name="address" class="search-input" rows="2" autocomplete="street-address"></textarea></div>
+            </div>
+            <button type="submit" class="btn btn-primary auth-submit">Create company and admin</button>
+        </form>
+        <p class="auth-switch">Already have a workspace? <a href="/login">Sign in</a></p>
+    </section>
 </main>
+<script>
+document.querySelectorAll("[data-password-toggle]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const input = document.getElementById(button.dataset.passwordToggle);
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    button.textContent = show ? "Hide" : "Show";
+    button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  });
+});
+</script>
 </body>
 </html>
