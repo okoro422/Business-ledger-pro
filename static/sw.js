@@ -1,9 +1,10 @@
-const STATIC_CACHE = "bizledger-static-v3";
+const STATIC_CACHE = "bizledger-static-v4";
 const STATIC_ASSETS = [
   "/static/style.css",
   "/static/csrf.js",
   "/static/navigation.js",
   "/static/js/printer.js",
+  "/static/js/detail-modal.js",
   "/static/manifest.json",
 ];
 

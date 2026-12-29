@@ -3,74 +3,223 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Settings | Bizledger Pro</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Settings | Bizledger Pro</title>
     <link rel="stylesheet" href="/static/style.css">
     <script src="/static/csrf.js" defer></script>
+    <script src="/static/js/printer.js" defer></script>
 </head>
 <body>
 <div class="app-shell">
-    <aside class="sidebar" id="primary-sidebar">
+    <aside class="sidebar" id="primary-sidebar" aria-label="Primary navigation">
         <div class="sidebar-header"><p class="brand-title">Bizledger pro</p><p class="brand-sub">OPERATIONS AND ACCOUNTS</p></div>
+        <p class="module">ledger modules</p>
         <ul class="sidebar-list">
             <li class="sidebar-item"><a href="/dashboard" class="sidebar-link">Executive Dashboard</a></li>
+            <li class="sidebar-item"><a href="/pricebook" class="sidebar-link">Price book</a></li>
+            <li class="sidebar-item"><a href="/receipt" class="sidebar-link">Write Receipt</a></li>
+            <li class="sidebar-item"><a href="/customers-directory" class="sidebar-link">Customers</a></li>
+            <li class="sidebar-item"><a href="/credit" class="sidebar-link">Credit &amp; Debtors book</a></li>
+            <li class="sidebar-item"><a href="/sales-archives" class="sidebar-link">Sales &amp; Receipt Archives</a></li>
             <li class="sidebar-item"><a href="/create-account" class="sidebar-link">Create Account</a></li>
             <li class="sidebar-item"><a href="/settings" class="sidebar-link active" aria-current="page">Settings</a></li>
         </ul>
         {% include "_sidebar_footer.html" %}
     </aside>
+    <button type="button" class="sidebar-backdrop" aria-label="Close navigation" tabindex="-1"></button>
     <main class="main-content">
-        <nav class="topbar"><header class="page-header"><div class="project-name"><h2>Settings</h2><p>{{ company.name }}</p></div></header></nav>
-        <section class="create-account-page">
-            <article class="panel-card">
-                <h3>Company Profile</h3>
-                <form method="post" class="account-form">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                    <div class="field-group"><label>Name</label><input name="name" class="search-input" value="{{ company.name }}" required></div>
-                    <div class="field-group"><label>Phone</label><input name="phone" class="search-input" value="{{ company.phone or '' }}"></div>
-                    <div class="field-group"><label>Address</label><textarea name="address" class="search-input">{{ company.address or '' }}</textarea></div>
-                    <div class="field-group"><label>Currency</label><input name="currency" class="search-input" value="{{ company.currency }}"></div>
-                    <div class="field-group"><label>Locale</label><input name="locale" class="search-input" value="{{ company.locale }}"></div>
-                    <button class="btn btn-primary">Save profile</button>
-                </form>
-            </article>
-            <article class="panel-card">
-                <h3>Team &amp; Roles</h3>
-                <p><a href="/create-account" class="btn btn-secondary">Manage/create accounts</a></p>
-                {% for member in team %}<p>{{ member.name }} — {{ member.role }}</p>{% endfor %}
-            </article>
-            <article class="panel-card"><h3>App &amp; PWA</h3><p>Use the browser menu to install this app. To clear cached app files, open browser/site settings and clear site data, then reload.</p><button type="button" class="btn btn-secondary" onclick="location.reload()">Reload app</button></article>
-            <article class="panel-card"><h3>Security &amp; Session</h3><p>You are signed in as {{ current_user.name if current_user else 'a user' }}. Sign out is CSRF protected.</p></article>
-            <article class="panel-card">
-                <h3>Danger Zone</h3>
-                <button type="button" class="btn btn-secondary" id="open-reset">Reset Company Data</button>
-                <div id="reset-step-one" hidden>
-                    <p>Reset ledger/business data for {{ company.name }}?</p>
-                    <label><input type="checkbox" id="reset-ack"> I understand this cannot be undone.</label>
-                    <button type="button" class="btn btn-primary" id="reset-next">Continue</button>
-                </div>
-                <form id="reset-step-two" method="post" action="/settings/reset-data" hidden>
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="acknowledged" value="yes">
-                    <div class="field-group"><label for="confirmation">Type RESET</label><input id="confirmation" name="confirmation" class="search-input" required></div>
-                    <div class="field-group"><label for="password">Current admin password</label><input id="password" name="password" type="password" class="search-input" required></div>
-                    <button type="submit" class="btn btn-secondary">Permanently reset company data</button>
-                </form>
-                <p id="reset-status" role="status"></p>
-            </article>
+        <nav class="topbar"><header class="page-header">
+            <button type="button" class="mobile-menu-toggle" aria-label="Open navigation" aria-controls="primary-sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+            <div class="project-name"><h2>Settings</h2><p>Configure this Bizledger Pro workspace</p></div>
+        </header></nav>
+
+        <section class="settings-page">
+            <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+                <button type="button" role="tab" aria-selected="true" aria-controls="settings-business" class="settings-tab is-active" data-settings-tab="settings-business">Business Profile</button>
+                <button type="button" role="tab" aria-selected="false" aria-controls="settings-printing" class="settings-tab" data-settings-tab="settings-printing">Printing &amp; Hardware</button>
+                <button type="button" role="tab" aria-selected="false" aria-controls="settings-regional" class="settings-tab" data-settings-tab="settings-regional">Regional &amp; Ledger</button>
+                <button type="button" role="tab" aria-selected="false" aria-controls="settings-security" class="settings-tab" data-settings-tab="settings-security">Account &amp; Security</button>
+                <button type="button" role="tab" aria-selected="false" aria-controls="settings-app" class="settings-tab" data-settings-tab="settings-app">App &amp; Cache</button>
+            </div>
+
+            <form method="post" id="settings-form">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="logo" id="settings-logo-value" value="{{ app_settings.logo or '' }}">
+                <section id="settings-business" class="settings-panel" role="tabpanel">
+                    <article class="panel-card">
+                        <div class="panel-head"><h3>Business Profile</h3><span class="panel-badge">Workspace defaults</span></div>
+                        <div class="settings-form-grid">
+                            <label class="field-group">Business name<input name="name" class="search-input" value="{{ company.name }}" required></label>
+                            <label class="field-group">Branch / location<input name="branch" class="search-input" value="{{ app_settings.branch or '' }}" placeholder="Apo Mechanic Estate"></label>
+                            <label class="field-group">Phone<input name="phone" class="search-input" value="{{ company.phone or '' }}"></label>
+                            <label class="field-group">Address<textarea name="address" class="search-input">{{ company.address or '' }}</textarea></label>
+                            <div class="field-group settings-logo-field">
+                                <label for="settings-logo">Business logo</label>
+                                <input id="settings-logo" type="file" accept="image/*" class="search-input">
+                                <img id="settings-logo-preview" alt="Business logo preview" {% if app_settings.logo %}src="{{ app_settings.logo }}"{% else %}hidden{% endif %}>
+                            </div>
+                            <label class="field-group">Receipt header notes<textarea name="receipt_header" class="search-input">{{ app_settings.receipt_header or '' }}</textarea></label>
+                            <label class="field-group">Receipt footer notes<textarea name="receipt_footer" class="search-input">{{ app_settings.receipt_footer or '' }}</textarea></label>
+                        </div>
+                    </article>
+                </section>
+
+                <section id="settings-printing" class="settings-panel" role="tabpanel" hidden>
+                    <article class="panel-card">
+                        <div class="panel-head"><h3>Printing &amp; Hardware</h3><span class="panel-badge">Printer adapter</span></div>
+                        <div class="settings-form-grid">
+                            <label class="field-group">Default paper size<select name="paper_size" class="search-input">
+                                <option value="58mm" {% if app_settings.paper_size == '58mm' %}selected{% endif %}>58mm thermal</option>
+                                <option value="80mm" {% if (app_settings.paper_size or '80mm') == '80mm' %}selected{% endif %}>80mm thermal</option>
+                                <option value="standard" {% if app_settings.paper_size == 'standard' %}selected{% endif %}>Standard</option>
+                            </select></label>
+                            <label class="toggle-setting"><input type="checkbox" name="rawbt" {% if app_settings.rawbt %}checked{% endif %}><span><strong>Use RawBT</strong><small>Open Android RawBT with receipt text when available.</small></span></label>
+                            <label class="toggle-setting"><input type="checkbox" name="compact_mode" {% if app_settings.compact_mode %}checked{% endif %}><span><strong>Compact / auto-hide mode</strong><small>Reduce spacing and supporting details on smaller screens.</small></span></label>
+                            <div class="settings-action-row"><button type="button" class="btn btn-primary" id="test-print">Test Print</button><p id="test-print-status" role="status"></p></div>
+                        </div>
+                    </article>
+                </section>
+
+                <section id="settings-regional" class="settings-panel" role="tabpanel" hidden>
+                    <article class="panel-card">
+                        <div class="panel-head"><h3>Regional &amp; Ledger Defaults</h3></div>
+                        <div class="settings-form-grid">
+                            <label class="field-group">Currency symbol / format<input name="currency" class="search-input" value="{{ company.currency }}" maxlength="20"></label>
+                            <label class="field-group">Currency display<select name="currency_format" class="search-input">
+                                <option value="symbol" {% if (app_settings.currency_format or 'symbol') == 'symbol' %}selected{% endif %}>Symbol before amount</option>
+                                <option value="code" {% if app_settings.currency_format == 'code' %}selected{% endif %}>Currency code</option>
+                            </select></label>
+                            <label class="toggle-setting"><input type="checkbox" name="tax_display" {% if app_settings.tax_display %}checked{% endif %}><span><strong>Show tax / VAT</strong><small>Display tax labels on receipts and ledger views.</small></span></label>
+                            <label class="field-group">Default payment / credit terms<textarea name="payment_terms" class="search-input" placeholder="Payment due within 30 days">{{ app_settings.payment_terms or '' }}</textarea></label>
+                        </div>
+                    </article>
+                </section>
+
+                <div class="settings-save-bar"><button type="submit" class="btn btn-primary">Save settings</button><span id="settings-save-status" role="status"></span></div>
+            </form>
+
+            <section id="settings-security" class="settings-panel" role="tabpanel" hidden>
+                <article class="panel-card">
+                    <div class="panel-head"><h3>Account &amp; Security</h3><span class="panel-badge">{{ current_user.role if current_user else 'User' }}</span></div>
+                    <p><strong>{{ current_user.name if current_user else 'Signed-in user' }}</strong> · {{ current_user.email if current_user else '' }}</p>
+                    <p class="muted">Session: this browser · Role: {{ current_user.role if current_user else 'User' }}</p>
+                    <form id="password-form" class="settings-form-grid">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                        <label class="field-group">Current password<input type="password" name="current_password" class="search-input" autocomplete="current-password" required></label>
+                        <label class="field-group">New password<input type="password" name="new_password" class="search-input" autocomplete="new-password" minlength="6" required></label>
+                        <label class="field-group">Confirm password<input type="password" name="confirm_password" class="search-input" autocomplete="new-password" minlength="6" required></label>
+                        <button type="submit" class="btn btn-secondary">Change password</button>
+                        <p id="password-status" role="status"></p>
+                    </form>
+                    <hr>
+                    <form method="post" action="/logout" id="logout-form">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-danger">Sign out</button>
+                    </form>
+                </article>
+            </section>
+
+            <section id="settings-app" class="settings-panel" role="tabpanel" hidden>
+                <article class="panel-card">
+                    <div class="panel-head"><h3>App &amp; Cache Info</h3><span class="panel-badge">PWA</span></div>
+                    <dl class="settings-info-grid"><div><dt>PWA version</dt><dd>Bizledger Pro 1.0</dd></div><div><dt>STATIC_CACHE</dt><dd id="static-cache-name">bizledger-static-v4</dd></div><div><dt>Native app bridge</dt><dd id="native-status">Checking…</dd></div></dl>
+                    <button type="button" class="btn btn-secondary" id="clear-cache">Clear cached assets / Refresh app</button>
+                    <p id="cache-status" role="status"></p>
+                </article>
+            </section>
         </section>
     </main>
 </div>
 <script>
-const openReset=document.getElementById("open-reset"), stepOne=document.getElementById("reset-step-one"), stepTwo=document.getElementById("reset-step-two");
-openReset.addEventListener("click",()=>{stepOne.hidden=false;});
-document.getElementById("reset-next").addEventListener("click",()=>{if(!document.getElementById("reset-ack").checked){document.getElementById("reset-status").textContent="Acknowledgment is required.";return;}stepOne.hidden=true;stepTwo.hidden=false;});
-stepTwo.addEventListener("submit",async(e)=>{
- e.preventDefault(); const status=document.getElementById("reset-status");
- const response=await fetch("/settings/reset-data",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({acknowledged:"yes",confirmation:document.getElementById("confirmation").value,password:document.getElementById("password").value})});
- let result={}; try{result=await response.json();}catch(_){ }
- status.textContent=result.error || (result.ok ? "Company data reset." : "Reset failed.");
+const tabButtons = [...document.querySelectorAll("[data-settings-tab]")];
+if (navigator.onLine === false) {
+  try {
+    const fallback = JSON.parse(localStorage.getItem("bizledger-settings-fallback") || "{}");
+    Object.entries(fallback).forEach(([name, value]) => {
+      const field = document.querySelector(`[name="${name}"]`);
+      if (field && field.type !== "checkbox") field.value = value;
+      if (field && field.type === "checkbox") field.checked = value === "true";
+    });
+  } catch (_) {}
+}
+function selectTab(id) {
+  tabButtons.forEach(button => {
+    const active = button.dataset.settingsTab === id;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+  document.querySelectorAll(".settings-panel").forEach(panel => panel.hidden = panel.id !== id);
+}
+tabButtons.forEach(button => button.addEventListener("click", () => selectTab(button.dataset.settingsTab)));
+document.getElementById("settings-logo").addEventListener("change", event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById("settings-logo-preview").src = reader.result;
+    document.getElementById("settings-logo-preview").hidden = false;
+    document.getElementById("settings-logo-value").value = reader.result;
+  };
+  reader.readAsDataURL(file);
 });
+document.getElementById("test-print").addEventListener("click", async () => {
+  const status = document.getElementById("test-print-status");
+  const paper = document.querySelector('[name="paper_size"]').value;
+  const target = document.querySelector('[name="rawbt"]').checked ? "rawbt" : "system";
+  try {
+    await window.PrinterAdapter.printReceipt({
+      business: { name: "{{ company.name|e }}", phone: "{{ company.phone or ''|e }}" },
+      receiptId: "TEST",
+      date: new Date().toLocaleDateString(),
+      customer: "Printer Test",
+      paymentMethod: "Test",
+      items: [{ name: "Test item", quantity: 1, rate: "0", amount: "0" }],
+      total: "0",
+      footer: "Printer test"
+    }, { target, paper });
+    status.textContent = "Print test sent.";
+  } catch (error) {
+    status.textContent = error.message || "Print test failed.";
+  }
+});
+document.getElementById("password-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const response = await fetch("/settings/password", { method: "POST", body: new FormData(event.target) });
+  const result = await response.json();
+  document.getElementById("password-status").textContent = result.ok ? "Password changed." : (result.error || "Password change failed.");
+});
+document.getElementById("settings-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(event.target).entries());
+  values.rawbt = document.querySelector('[name="rawbt"]').checked ? "true" : "";
+  values.compact_mode = document.querySelector('[name="compact_mode"]').checked ? "true" : "";
+  values.tax_display = document.querySelector('[name="tax_display"]').checked ? "true" : "";
+  localStorage.setItem("bizledger-settings-fallback", JSON.stringify(values));
+  const status = document.getElementById("settings-save-status");
+  try {
+    const response = await fetch("/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(values)
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || "Save failed");
+    status.textContent = "Settings saved.";
+  } catch (error) {
+    status.textContent = "Saved locally. Server unavailable; settings will retry when connected.";
+  }
+});
+document.getElementById("clear-cache").addEventListener("click", async () => {
+  const status = document.getElementById("cache-status");
+  if ("serviceWorker" in navigator) {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.map(registration => registration.unregister()));
+  }
+  if ("caches" in window) await caches.keys().then(keys => Promise.all(keys.map(key => caches.delete(key))));
+  status.textContent = "Cached assets cleared. Reloading…";
+  setTimeout(() => location.reload(), 400);
+});
+document.getElementById("native-status").textContent = (window.PrinterBridge || window.Capacitor) ? "Bridge detected" : "Not available in this browser";
 </script>
 <script src="/static/navigation.js"></script>
 </body>

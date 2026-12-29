@@ -49,7 +49,7 @@
             </div>
             <div class="customer-directory-grid" id="customer-directory-grid">
                 {% for customer in customers %}
-                <article class="customer-card" data-search="{{ (customer.name ~ ' ' ~ customer.phone ~ ' ' ~ customer.email) | lower }}">
+                <article class="customer-card" tabindex="0" role="button" data-detail-open data-detail-eyebrow="Customer" data-detail-title="{{ customer.name }}" data-detail-body="<dl><dt>Phone</dt><dd>{{ customer.phone or 'No phone' }}</dd><dt>Email</dt><dd>{{ customer.email or 'Not set' }}</dd><dt>Address</dt><dd>{{ customer.address or 'Not set' }}</dd><dt>Total spend</dt><dd>₦{{ '{:,.0f}'.format(customer.total_spend) }}</dd><dt>Receipts</dt><dd>{{ customer.receipt_count }}</dd><dt>Items bought</dt><dd>{{ customer.items_bought }}</dd><dt>Gift references</dt><dd>{% for gift in customer.gifts %}{{ gift.recipient }} · {{ gift.receipt }}{% if gift.note %} · {{ gift.note }}{% endif %}<br>{% else %}No gift references{% endfor %}</dd></dl>" data-search="{{ (customer.name ~ ' ' ~ customer.phone ~ ' ' ~ customer.email) | lower }}">
                     <header><div><h3>{{ customer.name }}</h3><p>{{ customer.phone or "No phone" }}</p></div><strong>#{{ customer.id }}</strong></header>
                     <dl class="customer-stats">
                         <div><dt>Total spend</dt><dd>₦{{ "{:,.0f}".format(customer.total_spend) }}</dd></div>
@@ -83,6 +83,7 @@
     });
   });
 </script>
+<script src="/static/js/detail-modal.js"></script>
 <script src="/static/navigation.js"></script>
 </body>
 </html>

@@ -230,6 +230,33 @@ def ensure_pricebook_columns():
     db.session.commit()
 
 
+settings_store_path = os.path.join(basedir, "settings_store.json")
+
+
+def load_company_settings(company_id):
+    try:
+        with open(settings_store_path, "r", encoding="utf-8") as settings_file:
+            store = json.load(settings_file)
+        value = store.get(str(company_id), {})
+        return value if isinstance(value, dict) else {}
+    except (FileNotFoundError, OSError, ValueError, TypeError):
+        return {}
+
+
+def save_company_settings(company_id, values):
+    store = {}
+    try:
+        with open(settings_store_path, "r", encoding="utf-8") as settings_file:
+            loaded = json.load(settings_file)
+            if isinstance(loaded, dict):
+                store = loaded
+    except (FileNotFoundError, OSError, ValueError, TypeError):
+        store = {}
+    store[str(company_id)] = values
+    with open(settings_store_path, "w", encoding="utf-8") as settings_file:
+        json.dump(store, settings_file, ensure_ascii=False, indent=2)
+
+
 def ensure_tenant_columns():
     tables = (
         "pricebook_item",
@@ -540,19 +567,64 @@ def settings():
         data = request.get_json(silent=True) if request.is_json else request.form
         if not hasattr(data, "get"):
             return jsonify({"ok": False, "error": "Invalid settings payload"}), 400
+        stored_settings = load_company_settings(company.id)
         company.name = (data.get("name") or company.name).strip()
         company.phone = (data.get("phone") or "").strip() or None
         company.address = (data.get("address") or "").strip() or None
         company.currency = (data.get("currency") or "NGN").strip().upper() or "NGN"
         company.locale = (data.get("locale") or "en-NG").strip() or "en-NG"
+        stored_settings.update({
+            "branch": (data.get("branch") or "").strip(),
+            "logo": (data.get("logo") or stored_settings.get("logo") or "").strip(),
+            "receipt_header": (data.get("receipt_header") or "").strip(),
+            "receipt_footer": (data.get("receipt_footer") or "").strip(),
+            "paper_size": (data.get("paper_size") or "80mm").strip(),
+            "rawbt": str(data.get("rawbt") or "").lower() in ("1", "true", "on", "yes"),
+            "compact_mode": str(data.get("compact_mode") or "").lower() in ("1", "true", "on", "yes"),
+            "tax_display": str(data.get("tax_display") or "").lower() in ("1", "true", "on", "yes"),
+            "payment_terms": (data.get("payment_terms") or "").strip(),
+            "currency_format": (data.get("currency_format") or "symbol").strip(),
+        })
         db.session.commit()
+        save_company_settings(company.id, stored_settings)
         if request.is_json:
             return jsonify({"ok": True, "company": company.name})
         return redirect(url_for("settings"))
 
     team = UserAccount.query.filter_by(company_id=company.id).order_by(UserAccount.name.asc()).all()
     audits = CompanyResetAudit.query.filter_by(company_id=company.id).order_by(CompanyResetAudit.id.desc()).limit(20).all()
-    return render_template("settings.html", company=company, team=team, audits=audits, active_route=request.path)
+    app_settings = load_company_settings(company.id)
+    return render_template(
+        "settings.html",
+        company=company,
+        team=team,
+        audits=audits,
+        app_settings=app_settings,
+        active_route=request.path,
+    )
+
+
+@app.route("/settings/password", methods=["POST"])
+def change_password():
+    denied = require_role("admin")
+    if denied:
+        return denied
+    user = db.session.get(UserAccount, session.get("user_id")) if session.get("user_id") else None
+    if user is None:
+        return jsonify({"ok": False, "error": "Signed-in user required"}), 401
+    data = request.get_json(silent=True) if request.is_json else request.form
+    if not hasattr(data, "get"):
+        return jsonify({"ok": False, "error": "Invalid password payload"}), 400
+    current = data.get("current_password") or ""
+    new_password = data.get("new_password") or ""
+    confirm = data.get("confirm_password") or ""
+    if not check_password_hash(user.password_hash, current):
+        return jsonify({"ok": False, "error": "Current password is incorrect"}), 400
+    if len(new_password) < 6 or new_password != confirm:
+        return jsonify({"ok": False, "error": "New passwords must match and contain at least 6 characters"}), 400
+    user.password_hash = generate_password_hash(new_password)
+    db.session.commit()
+    return jsonify({"ok": True})
 
 
 @app.route("/settings/reset-data", methods=["POST"])

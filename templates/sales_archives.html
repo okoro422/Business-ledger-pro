@@ -121,7 +121,7 @@
                                     "footer": "Thank you for your business."
                                 } | tojson }}
                                 </script>
-                                <tr class="archive-receipt-row" tabindex="0" data-status="{{ receipt.status }}" data-search="{{ (receipt.number ~ ' ' ~ receipt.date ~ ' ' ~ receipt.customer ~ ' ' ~ receipt.mode ~ ' ' ~ (receipt.created_by or '')) | lower }}" title="Click to expand receipt details">
+                                <tr class="archive-receipt-row" tabindex="0" role="button" data-detail-open data-detail-eyebrow="Receipt" data-detail-title="{{ receipt.number }}" data-detail-reprint="true" data-detail-receipt-id="{{ receipt.id }}" data-detail-body="<dl><dt>Customer</dt><dd>{{ receipt.customer }}</dd><dt>Date</dt><dd>{{ receipt.date }}</dd><dt>Representative</dt><dd>{{ receipt.created_by or 'Not assigned' }}</dd><dt>Mode</dt><dd>{{ receipt.mode }}</dd><dt>Total</dt><dd>₦{{ receipt.total_display }}</dd><dt>Paid</dt><dd>₦{{ receipt.paid_display }}</dd><dt>Owing</dt><dd>₦{{ receipt.owing_display if receipt.owing else '0' }}</dd><dt>Status</dt><dd>{{ receipt.status_label }}</dd><dt>Items</dt><dd>{% for item in receipt.details or [] %}{{ item.name or 'Item' }} · Qty {{ item.quantity }} × ₦{{ '{:,.0f}'.format(item.price or 0) }}<br>{% else %}No item details stored{% endfor %}</dd></dl>" data-status="{{ receipt.status }}" data-search="{{ (receipt.number ~ ' ' ~ receipt.date ~ ' ' ~ receipt.customer ~ ' ' ~ receipt.mode ~ ' ' ~ (receipt.created_by or '')) | lower }}" title="Click to open receipt details">
                                     <td class="archive-receipt-number" data-receipt-id="{{ receipt.id }}">{{ receipt.number }}</td>
                                     <td class="archive-date">{{ receipt.date }}</td>
                                     <td class="archive-customer">{{ receipt.customer }}</td>
@@ -174,6 +174,7 @@
             </section>
         </main>
     </div>
+    <script src="/static/js/detail-modal.js"></script>
     <script>
       const archiveSearch = document.getElementById("archive-search");
       const archiveRows = Array.from(document.querySelectorAll(".archive-receipt-row"));

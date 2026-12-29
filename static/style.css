@@ -3638,6 +3638,162 @@ body.item-modal-open {
   border-top: 1px solid var(--border-subtle);
 }
 
+.shared-detail-modal {
+  width: min(620px, 100%);
+}
+
+.shared-detail-body {
+  display: block;
+  line-height: 1.45;
+}
+
+.shared-detail-body dl,
+.settings-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+}
+
+.shared-detail-body dt,
+.settings-info-grid dt {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.shared-detail-body dd,
+.settings-info-grid dd {
+  margin: 2px 0 0;
+  color: var(--text-main);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.settings-page {
+  padding: var(--space-4);
+}
+
+.settings-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.settings-tab {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.settings-tab.is-active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.settings-panel[hidden],
+.shared-detail-actions [hidden] {
+  display: none;
+}
+
+.settings-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.settings-form-grid .settings-logo-field,
+.settings-form-grid .settings-action-row,
+.settings-save-bar {
+  grid-column: 1 / -1;
+}
+
+.settings-logo-field img {
+  width: 96px;
+  height: 96px;
+  margin-top: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.toggle-setting {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+}
+
+.toggle-setting input {
+  margin-top: 3px;
+}
+
+.toggle-setting span {
+  display: grid;
+  gap: 3px;
+}
+
+.toggle-setting small,
+.settings-save-bar span,
+.settings-action-row p {
+  color: var(--text-muted);
+}
+
+.settings-action-row,
+.settings-save-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-save-bar {
+  padding: 16px 0 28px;
+}
+
+.settings-page hr {
+  margin: 20px 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 680px) {
+  .settings-form-grid,
+  .shared-detail-body dl,
+  .settings-info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-page {
+    padding: var(--space-3);
+  }
+
+  .settings-tabs {
+    padding-bottom: 4px;
+  }
+
+  .shared-detail-modal {
+    max-height: 88vh;
+  }
+
+  .shared-detail-actions {
+    flex-wrap: wrap;
+  }
+}
+
 .credit-account-details td,
 .archive-receipt-details td {
   background: var(--bg-subtle);

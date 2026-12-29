@@ -151,11 +151,11 @@
                         </div>
                         <div class="debtor-list">
                             {% for debtor in debtors %}
-                            <div class="debtor-row">
+                            <button type="button" class="debtor-row" data-detail-open data-detail-eyebrow="Debtor" data-detail-title="{{ debtor.name }}" data-detail-body="<dl><dt>Status</dt><dd>{{ debtor.status }}</dd><dt>Outstanding</dt><dd>₦{{ debtor.amount }}</dd><dt>Risk</dt><dd>{{ debtor.type }}</dd></dl>">
                                 <div class="debtor-details">
                                     <strong>{{ debtor.name }}</strong>
                                     <span class="debtor-status debtor-status--{{ debtor.type }}">{{ debtor.status }}</span>
-                                </div>
+                                </button>
                                 <strong class="debtor-amount">₦{{ debtor.amount }}</strong>
                             </div>
                             {% endfor %}
@@ -174,7 +174,7 @@
                     <div class="activity-table-wrap">
                         <table class="activity-table">
                             <thead>
-                                <tr>
+                                <tr tabindex="0" role="button" data-detail-open data-detail-eyebrow="Ledger activity" data-detail-title="{{ item.entry }}" data-detail-body="<dl><dt>Date</dt><dd>{{ item.date }}</dd><dt>Account</dt><dd>{{ item.account }}</dd><dt>Amount</dt><dd>{{ item.amount }}</dd><dt>Type</dt><dd>{{ item.entry_type }}</dd></dl>">
                                     <th scope="col">Date</th>
                                     <th scope="col">Entry</th>
                                     <th scope="col">Account</th>
@@ -201,6 +201,7 @@
             </section>
       </main>
     </div>
+    <script src="/static/js/detail-modal.js"></script>
     <script src="/static/navigation.js"></script>
 </body>
 </html>
