@@ -105,6 +105,15 @@
                         <h3>COSMETICS PRICE BOOK</h3>
                         <span class="panel-badge" id="pricebook-count">{{ total_items }} products</span>
                     </div>
+                    <div class="pricebook-cards" id="pricebook-cards" aria-label="Product catalog cards">
+                        {% for item in pricebook_items %}
+                        <button type="button" class="product-card" data-product-card="{{ item.id }}" data-category="{{ item.category | lower }}" data-search="{{ (item.name ~ ' ' ~ item.sku ~ ' ' ~ item.category) | lower }}">
+                            <span class="product-card__top"><strong>{{ item.name }}</strong><span class="status-badge status-badge--success">In catalog</span></span>
+                            <span class="product-card__meta">{{ item.sku }} · {{ item.category }}</span>
+                            <span class="product-card__bottom"><span><small>Selling price</small><strong>{{ item.selling_price }}</strong></span><span class="product-card__action">View details →</span></span>
+                        </button>
+                        {% endfor %}
+                    </div>
 
                     <div class="pricebook-table-shell">
                         <table class="pricebook-grid" id="pricebook-table">
@@ -159,6 +168,36 @@
                 </article>
             </section>
         </main>
+    </div>
+
+    <div class="item-modal-layer" id="product-detail-layer" hidden>
+        <section class="item-modal product-detail-modal" role="dialog" aria-modal="true" aria-labelledby="product-detail-title">
+            <header class="item-modal__header">
+                <div><p class="eyebrow">Product details</p><h2 id="product-detail-title">Product</h2></div>
+                <button type="button" class="item-modal__dismiss" id="dismiss-product-detail" aria-label="Close dialog">×</button>
+            </header>
+            <div class="item-modal__body">
+                <div class="product-detail-summary">
+                    <span><small>SKU / barcode</small><strong id="detail-sku">—</strong></span>
+                    <span><small>Category</small><strong id="detail-category">—</strong></span>
+                    <span><small>Unit</small><strong id="detail-unit">—</strong></span>
+                    <span><small>Selling price</small><strong id="detail-price">—</strong></span>
+                </div>
+                <div class="product-detail-grid">
+                    <span><small>Purchase cost</small><strong id="detail-cost">—</strong></span>
+                    <span><small>Margin</small><strong id="detail-margin">—</strong></span>
+                    <span><small>Pack price</small><strong id="detail-pack">—</strong></span>
+                    <span><small>Dozen price</small><strong id="detail-dozen">—</strong></span>
+                    <span><small>Carton price</small><strong id="detail-carton">—</strong></span>
+                    <span><small>Last updated</small><strong id="detail-updated">—</strong></span>
+                </div>
+                <div id="detail-edit-panel" class="product-detail-edit"></div>
+            </div>
+            <footer class="item-modal__footer">
+                <button type="button" class="btn btn-secondary" id="detail-select">Select product</button>
+                <button type="button" class="btn btn-danger" id="detail-delete">Delete</button>
+            </footer>
+        </section>
     </div>
 
     <div class="item-modal-layer" id="item-modal-layer" hidden>
@@ -248,6 +287,9 @@
       const openItemModalButton = document.getElementById("open-add-item");
       const pricebookFeedback = document.getElementById("pricebook-feedback");
       let previousItemModalFocus = null;
+      let activeProductRow = null;
+      const productDetailLayer = document.getElementById("product-detail-layer");
+      let previousProductFocus = null;
 
       function syncPurchaseCosts() {
         pricebookTable.classList.toggle("is-costs-hidden", hideCostsCheckbox.checked);
@@ -261,6 +303,7 @@
         const selectedCategory = (categorySelect ? categorySelect.value : "").trim().toLowerCase();
         let visibleCount = 0;
         const rows = Array.from(document.querySelectorAll("#pricebook-tbody .pricebook-row"));
+        const cards = Array.from(document.querySelectorAll("[data-product-card]"));
 
         rows.forEach((row) => {
           const matchesSearch = !query || row.dataset.search.includes(query);
@@ -276,6 +319,11 @@
             const snCell = row.querySelector(".pb-sn");
             if (snCell) snCell.textContent = visibleCount;
           }
+        });
+        cards.forEach((card) => {
+          const show = (!query || card.dataset.search.includes(query)) &&
+            (!selectedCategory || card.dataset.category === selectedCategory);
+          card.hidden = !show;
         });
 
         if (countBadge) {
@@ -296,6 +344,90 @@
         document.body.classList.remove("item-modal-open");
         if (previousItemModalFocus) previousItemModalFocus.focus();
       }
+
+      function closeProductDetail() {
+        productDetailLayer.hidden = true;
+        document.body.classList.remove("item-modal-open");
+        if (previousProductFocus) previousProductFocus.focus();
+      }
+
+      function openProductDetail(row, trigger) {
+        if (!row) return;
+        activeProductRow = row;
+        previousProductFocus = trigger || document.activeElement;
+        const details = row.nextElementSibling;
+        const values = details ? details.querySelectorAll(".pricebook-detail-grid strong") : [];
+        document.getElementById("product-detail-title").textContent = row.querySelector(".pb-item-name").textContent;
+        document.getElementById("detail-sku").textContent = row.querySelector(".pb-sku").textContent;
+        document.getElementById("detail-category").textContent = row.querySelector(".pb-category").textContent;
+        document.getElementById("detail-unit").textContent = row.querySelector(".pb-unit").textContent;
+        document.getElementById("detail-price").textContent = row.querySelector(".pb-price").textContent;
+        document.getElementById("detail-cost").textContent = values[0] ? values[0].textContent : "—";
+        document.getElementById("detail-pack").textContent = values[1] ? values[1].textContent : "—";
+        document.getElementById("detail-dozen").textContent = values[2] ? values[2].textContent : "—";
+        document.getElementById("detail-carton").textContent = values[3] ? values[3].textContent : "—";
+        document.getElementById("detail-margin").textContent = values[4] ? values[4].textContent : "—";
+        document.getElementById("detail-updated").textContent = values[5] ? values[5].textContent : "—";
+        const editPanel = document.getElementById("detail-edit-panel");
+        editPanel.replaceChildren();
+        const form = details ? details.querySelector(".pricebook-update-form") : null;
+        if (form) editPanel.appendChild(form.cloneNode(true));
+        document.getElementById("detail-delete").dataset.itemId = row.querySelector("[data-item-id]")?.dataset.itemId || "";
+        productDetailLayer.hidden = false;
+        document.body.classList.add("item-modal-open");
+        document.getElementById("dismiss-product-detail").focus();
+      }
+
+      document.getElementById("product-detail-layer").addEventListener("click", (event) => {
+        if (event.target === productDetailLayer) closeProductDetail();
+      });
+      document.getElementById("dismiss-product-detail").addEventListener("click", closeProductDetail);
+      document.getElementById("detail-select").addEventListener("click", closeProductDetail);
+      document.getElementById("detail-delete").addEventListener("click", () => {
+        const button = activeProductRow ? activeProductRow.querySelector("[data-delete-product]") : null;
+        closeProductDetail();
+        if (button) button.click();
+      });
+      document.getElementById("detail-edit-panel").addEventListener("submit", async (event) => {
+        const form = event.target.closest(".pricebook-update-form");
+        if (!form || !activeProductRow) return;
+        event.preventDefault();
+        const submit = form.querySelector('[type="submit"]');
+        submit.disabled = true;
+        try {
+          const response = await fetch(`/pricebook/${activeProductRow.querySelector("[data-item-id]").dataset.itemId}/update`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.fromEntries(new FormData(form).entries()))
+          });
+          const result = await response.json();
+          if (!response.ok || !result.ok) throw new Error(result.error || "Could not update prices.");
+          activeProductRow.querySelector(".pb-price").textContent =
+            `₦${Number(result.price_raw).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          document.getElementById("detail-price").textContent = activeProductRow.querySelector(".pb-price").textContent;
+          document.getElementById("detail-cost").textContent = `₦${Number(result.cost_raw).toLocaleString("en-NG")}`;
+          document.getElementById("detail-pack").textContent = `₦${Number(result.pack_price_raw).toLocaleString("en-NG")}`;
+          document.getElementById("detail-dozen").textContent = `₦${Number(result.dozen_price_raw).toLocaleString("en-NG")}`;
+          document.getElementById("detail-carton").textContent = `₦${Number(result.carton_price_raw).toLocaleString("en-NG")}`;
+          document.getElementById("detail-margin").textContent = result.margin;
+          document.getElementById("detail-updated").textContent = result.updated_at;
+          pricebookFeedback.textContent = "Prices updated.";
+          pricebookFeedback.hidden = false;
+        } catch (error) {
+          pricebookFeedback.textContent = error instanceof Error ? error.message : "Could not update prices.";
+          pricebookFeedback.hidden = false;
+        } finally {
+          submit.disabled = false;
+        }
+      });
+      document.querySelectorAll("[data-product-card]").forEach((card) => {
+        card.addEventListener("click", () => {
+          const row = Array.from(document.querySelectorAll(".pricebook-row")).find((candidate) =>
+            candidate.querySelector("[data-item-id]").dataset.itemId === card.dataset.productCard
+          );
+          openProductDetail(row, card);
+        });
+      });
 
       function addCategoryOption(category) {
         const normalizedCategory = category.trim().toLowerCase();
@@ -322,8 +454,21 @@
       });
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && !itemModalLayer.hidden) closeItemModal();
+        if (event.key === "Escape" && !productDetailLayer.hidden) closeProductDetail();
         if (event.key === "Tab" && !itemModalLayer.hidden) {
           const focusableElements = Array.from(itemModalLayer.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled])"));
+          const firstElement = focusableElements[0];
+          const lastElement = focusableElements[focusableElements.length - 1];
+          if (event.shiftKey && document.activeElement === firstElement) {
+            event.preventDefault();
+            lastElement.focus();
+          } else if (!event.shiftKey && document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement.focus();
+          }
+        }
+        if (event.key === "Tab" && !productDetailLayer.hidden) {
+          const focusableElements = Array.from(productDetailLayer.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled])"));
           const firstElement = focusableElements[0];
           const lastElement = focusableElements[focusableElements.length - 1];
           if (event.shiftKey && document.activeElement === firstElement) {
@@ -412,6 +557,18 @@
           row.appendChild(actionsCell);
 
           document.getElementById("pricebook-tbody").appendChild(row);
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "product-card";
+          card.dataset.productCard = String(result.id);
+          card.dataset.category = categoryValue;
+          card.dataset.search = `${result.name} ${result.sku} ${result.category}`.toLowerCase();
+          card.innerHTML = `<span class="product-card__top"><strong></strong><span class="status-badge status-badge--success">In catalog</span></span><span class="product-card__meta"></span><span class="product-card__bottom"><span><small>Selling price</small><strong></strong></span><span class="product-card__action">View details →</span></span>`;
+          card.querySelector(".product-card__top strong").textContent = result.name;
+          card.querySelector(".product-card__meta").textContent = `${result.sku} · ${result.category}`;
+          card.querySelector(".product-card__bottom strong").textContent = `₦${price.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          card.addEventListener("click", () => openProductDetail(row, card));
+          document.getElementById("pricebook-cards").appendChild(card);
           const details = document.createElement("tr");
           details.className = "pricebook-details";
           details.hidden = true;
@@ -456,8 +613,10 @@
           if (!response.ok) throw new Error(`Could not delete product (HTTP ${response.status}).`);
           if (row) {
             const details = row.nextElementSibling;
+            const card = document.querySelector(`[data-product-card="${itemId}"]`);
             row.remove();
             if (details && details.classList.contains("pricebook-details")) details.remove();
+            if (card) card.remove();
             filterPricebook();
           }
           pricebookFeedback.hidden = true;

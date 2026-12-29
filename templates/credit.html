@@ -116,7 +116,7 @@
                             <tbody id="credit-account-rows">
                                 {% for account in accounts %}
                                 {% set settled = account.balance <= 0 %}
-                                <tr class="credit-account-row" data-account-id="{{account.id}}" data-status="{{ 'paid' if settled else account.status }}" data-search="{{ (account.customer ~ ' ' ~ account.company ~ ' ' ~ account.phone) | lower }}" data-paid-amount="{{ account.paid }}" data-balance-amount="{{ account.balance }}">
+                                <tr class="credit-account-row" tabindex="0" role="button" data-detail-open data-detail-eyebrow="Credit / debtor account" data-detail-title="{{ account.customer }}" data-detail-body="<dl><dt>Company</dt><dd>{{ account.company }}</dd><dt>Phone</dt><dd>{{ account.phone }}</dd><dt>Credit taken</dt><dd>₦{{ '{:,.0f}'.format(account.taken) }}</dd><dt>Paid</dt><dd>₦{{ '{:,.0f}'.format(account.paid) }}</dd><dt>Balance</dt><dd>₦{{ '{:,.0f}'.format(account.balance) }}</dd><dt>Due date</dt><dd>{{ account.due_date }} · {{ account.due_label }}</dd><dt>Receipts</dt><dd>{% for receipt in account.receipts %}{{ receipt.number }} · {{ receipt.date }} · ₦{{ '{:,.0f}'.format(receipt.total) }}<br>{% else %}No receipts recorded{% endfor %}</dd></dl>" data-detail-edit="true" data-detail-account-id="{{ account.id }}" data-account-id="{{account.id}}" data-status="{{ 'paid' if settled else account.status }}" data-search="{{ (account.customer ~ ' ' ~ account.company ~ ' ' ~ account.phone) | lower }}" data-paid-amount="{{ account.paid }}" data-balance-amount="{{ account.balance }}">
                                     <td class="credit-customer-name">{{ account.customer }}</td>
                                     <td><span class="credit-company-name">{{ account.company }}</span><span class="credit-phone">{{ account.phone }}</span></td>
                                     <td class="number-cell">{{ "{:,.0f}".format(account.taken) }}</td>
@@ -204,8 +204,14 @@
             </section>
         </div>
     </div>
+    <script src="/static/js/detail-modal.js"></script>
     <script>
       const creditSearch = document.getElementById("credit-search");
+      document.addEventListener("bizledger:detail-edit", event => {
+        const row = document.querySelector(`.credit-account-row[data-account-id="${event.detail.detailAccountId}"]`);
+        const action = row && row.querySelector("[data-payment-action]");
+        if (action) action.click();
+      });
       const creditRows = Array.from(document.querySelectorAll(".credit-account-row"));
       const creditFilters = Array.from(document.querySelectorAll("[data-credit-filter]"));
       const creditCount = document.getElementById("credit-result-count");

@@ -151,11 +151,11 @@
                         </div>
                         <div class="debtor-list">
                             {% for debtor in debtors %}
-                            <div class="debtor-row">
+                            <button type="button" class="debtor-row" data-detail-open data-detail-eyebrow="Debtor" data-detail-title="{{ debtor.name }}" data-detail-body="<dl><dt>Status</dt><dd>{{ debtor.status }}</dd><dt>Outstanding</dt><dd>₦{{ debtor.amount }}</dd><dt>Risk</dt><dd>{{ debtor.type }}</dd></dl>">
                                 <div class="debtor-details">
                                     <strong>{{ debtor.name }}</strong>
                                     <span class="debtor-status debtor-status--{{ debtor.type }}">{{ debtor.status }}</span>
-                                </div>
+                                </button>
                                 <strong class="debtor-amount">₦{{ debtor.amount }}</strong>
                             </div>
                             {% endfor %}
@@ -184,13 +184,16 @@
                             </thead>
                             <tbody>
                                 {% for item in recent_activities %}
-                                <tr>
-                                    <td class="activity-date" data-label="Date">{{ item.date }}</td>
-                                    <td class="activity-title" data-label="Entry">{{ item.entry }}</td>
-                                    <td class="activity-account" data-label="Account">{{ item.account }}</td>
-                                    <td class="activity-amount" data-label="Amount">{{ item.amount }}</td>
+                                <tr tabindex="0" role="button" data-detail-open
+                                    data-detail-eyebrow="Ledger activity"
+                                    data-detail-title="{{ item.get('entry', '') }}"
+                                    data-detail-body="<dl><dt>Date</dt><dd>{{ item.get('date', '') }}</dd><dt>Account</dt><dd>{{ item.get('account', '') }}</dd><dt>Amount</dt><dd>{{ item.get('amount', '') }}</dd><dt>Type</dt><dd>{{ item.get('entry_type', '') }}</dd></dl>">
+                                    <td class="activity-date" data-label="Date">{{ item.get('date', '') }}</td>
+                                    <td class="activity-title" data-label="Entry">{{ item.get('entry', '') }}</td>
+                                    <td class="activity-account" data-label="Account">{{ item.get('account', '') }}</td>
+                                    <td class="activity-amount" data-label="Amount">{{ item.get('amount', '') }}</td>
                                     <td data-label="Type">
-                                        <span class="activity-badge activity-badge--{{ item.status }}">{{ item.entry_type }}</span>
+                                        <span class="activity-badge activity-badge--{{ item.get('status', '') }}">{{ item.get('entry_type', '') }}</span>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -201,6 +204,7 @@
             </section>
       </main>
     </div>
+    <script src="/static/js/detail-modal.js"></script>
     <script src="/static/navigation.js"></script>
 </body>
 </html>

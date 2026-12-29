@@ -20,28 +20,80 @@
     </script>
 </head>
 <body class="auth-page">
-    <main class="auth-card">
-        <p class="brand-title">Bizledger pro</p>
-        <h1>Sign in</h1>
-        <p>Operations and accounts</p>
-        {% if error %}<p class="inline-feedback" role="alert">{{ error }}</p>{% endif %}
-        <form method="post" class="account-form">
+    <div id="app-splash" class="app-splash" role="status" aria-label="Business Ledger Pro">
+        <img src="/static/icons/icon-192.png" alt="" width="96" height="96">
+        <strong>Business Ledger Pro</strong>
+        <span>Operations, sales and accounts in one place</span>
+    </div>
+    <main class="auth-shell">
+        <section class="auth-story" aria-hidden="true">
+            <img src="/static/icons/icon-192.png" alt="" width="72" height="72">
+            <p class="eyebrow">Business Ledger Pro</p>
+            <h1>Run your business.<br>Know your numbers.</h1>
+            <p>Manage customers, receipts, credit and product pricing in a fast, secure workspace.</p>
+            <div class="auth-story__chips"><span>Secure sessions</span><span>Offline-ready PWA</span><span>Thermal &amp; desktop print</span></div>
+        </section>
+        <section class="auth-card" aria-labelledby="login-title">
+            <div class="auth-card__brand"><img src="/static/icons/icon-192.png" alt="Business Ledger Pro" width="56" height="56"><div><strong>Business Ledger Pro</strong><span>Operations and accounts</span></div></div>
+            <h1 id="login-title">Welcome back</h1>
+            <p class="auth-card__intro">Sign in to continue to your company workspace.</p>
+            {% if error %}<div class="auth-error" role="alert">{{ error }}</div>{% endif %}
+            <form method="post" class="account-form" id="login-form" novalidate>
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-            <div class="field-group">
-                <label for="company">Company code (if needed)</label>
-                <input id="company" name="company" class="search-input" autocomplete="organization">
-            </div>
-            <div class="field-group">
-                <label for="email">Email address</label>
-                <input id="email" name="email" type="email" class="search-input" required autocomplete="email">
-            </div>
-            <div class="field-group">
-                <label for="password">Password</label>
-                <input id="password" name="password" type="password" class="search-input" required autocomplete="current-password">
-            </div>
-            <button type="submit" class="btn btn-primary">Sign in</button>
-        </form>
-        <a class="panel-link" href="/signup">Register a new company</a>
+                <div class="field-group">
+                    <label for="company">Company code <span class="optional">(if needed)</span></label>
+                    <input id="company" name="company" class="search-input" autocomplete="organization" aria-describedby="company-help">
+                    <small id="company-help">Enter this only when your email is used by multiple companies.</small>
+                </div>
+                <div class="field-group">
+                    <label for="email">Email address</label>
+                    <input id="email" name="email" type="email" class="search-input" required autocomplete="email" aria-required="true">
+                    <small class="field-error" data-error-for="email"></small>
+                </div>
+                <div class="field-group">
+                    <label for="password">Password</label>
+                    <div class="password-field">
+                        <input id="password" name="password" type="password" class="search-input" required autocomplete="current-password" aria-required="true">
+                        <button type="button" class="password-toggle" data-password-toggle="password" aria-label="Show password">Show</button>
+                    </div>
+                    <small class="field-error" data-error-for="password"></small>
+                </div>
+                <button type="submit" class="btn btn-primary auth-submit">Sign in</button>
+            </form>
+            <p class="auth-switch">New to Business Ledger Pro? <a href="/signup">Create a company account</a></p>
+        </section>
     </main>
+    <script>
+      const splash = document.getElementById("app-splash");
+      if (sessionStorage.getItem("bizledger.splashShown")) splash.remove();
+      else {
+        sessionStorage.setItem("bizledger.splashShown", "1");
+        const dismiss = () => splash.classList.add("is-hidden");
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setTimeout(dismiss, 350);
+        else setTimeout(dismiss, 900);
+        splash.addEventListener("click", dismiss);
+      }
+      document.querySelectorAll("[data-password-toggle]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const input = document.getElementById(button.dataset.passwordToggle);
+          const show = input.type === "password";
+          input.type = show ? "text" : "password";
+          button.textContent = show ? "Hide" : "Show";
+          button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+        });
+      });
+      document.getElementById("login-form").addEventListener("submit", (event) => {
+        let valid = true;
+        ["email", "password"].forEach((id) => {
+          const input = document.getElementById(id);
+          const error = document.querySelector(`[data-error-for="${id}"]`);
+          const message = !input.value.trim() ? "This field is required." : (id === "email" && !input.validity.valid ? "Enter a valid email address." : "");
+          error.textContent = message;
+          input.classList.toggle("is-invalid", Boolean(message));
+          if (message) valid = false;
+        });
+        if (!valid) event.preventDefault();
+      });
+    </script>
 </body>
 </html>
