@@ -2468,14 +2468,18 @@ body.receipt-drawer-open {
     visibility: hidden !important;
   }
 
-  .receipt-drawer,
-  .receipt-drawer * {
+  .receipt-drawer.active-print-receipt,
+  .receipt-drawer.active-print-receipt *,
+  .printable-receipt.active-print-receipt,
+  .printable-receipt.active-print-receipt * {
     visibility: visible !important;
   }
 
-  .receipt-drawer {
+  .receipt-drawer.active-print-receipt,
+  .printable-receipt.active-print-receipt {
     position: absolute;
     inset: 0;
+    display: block !important;
     width: 100%;
     height: auto;
     overflow: visible;
@@ -2486,17 +2490,69 @@ body.receipt-drawer-open {
     transform: none;
   }
 
+  .no-print,
   .receipt-drawer__head,
-  .receipt-print-button {
+  .receipt-print-button,
+  .sidebar,
+  .aside-bottom,
+  .topbar,
+  header:not(.invoice-header),
+  .app-shell > nav,
+  .print-controls,
+  button,
+  .no-print * {
     display: none !important;
   }
 
-  .receipt-paper {
+  .receipt-paper,
+  .printable-receipt {
     max-width: 720px;
     margin: 0 auto;
     border: 0;
     box-shadow: none;
   }
+
+  body[data-print-paper="58mm"] {
+    width: 58mm;
+  }
+
+  body[data-print-paper="58mm"] .receipt-drawer.active-print-receipt,
+  body[data-print-paper="58mm"] .printable-receipt.active-print-receipt {
+    width: 58mm;
+    font-size: 8pt;
+  }
+
+  body[data-print-paper="80mm"] {
+    width: 80mm;
+  }
+
+  body[data-print-paper="80mm"] .receipt-drawer.active-print-receipt,
+  body[data-print-paper="80mm"] .printable-receipt.active-print-receipt {
+    width: 80mm;
+    font-size: 9pt;
+  }
+
+  body[data-print-paper="58mm"] .invoice-header,
+  body[data-print-paper="80mm"] .invoice-header {
+    flex-direction: column;
+  }
+
+  body[data-print-paper="58mm"] table,
+  body[data-print-paper="80mm"] table {
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  body[data-print-paper="58mm"] th,
+  body[data-print-paper="58mm"] td,
+  body[data-print-paper="80mm"] th,
+  body[data-print-paper="80mm"] td {
+    overflow-wrap: anywhere;
+  }
+}
+
+@page {
+  margin: 8mm;
 }
 
 @media (max-width: 768px) {

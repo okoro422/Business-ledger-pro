@@ -282,10 +282,20 @@
                 <p>Goods sold are not returnable after leaving the premises.</p>
             </footer>
         </div>
-        <button type="button" class="btn btn-primary receipt-print-button" id="print-receipt">Print Receipt</button>
-        <button type="button" class="btn btn-secondary receipt-print-button" id="bluetooth-print-receipt">Print via Bluetooth</button>
+        <div class="print-controls no-print">
+            <label for="receipt-paper-mode">Paper mode</label>
+            <select id="receipt-paper-mode" class="search-input">
+                <option value="standard">Standard (A4 / Letter / Auto)</option>
+                <option value="58mm">58mm Thermal</option>
+                <option value="80mm">80mm Thermal</option>
+            </select>
+            <button type="button" class="btn btn-primary receipt-print-button" id="print-receipt">Print (Wi-Fi / OS)</button>
+            <button type="button" class="btn btn-secondary receipt-print-button" id="bluetooth-print-receipt">Print via RawBT</button>
+            <button type="button" class="btn btn-secondary receipt-print-button" id="share-receipt">Share / Copy</button>
+        </div>
     </aside>
 
+    <script src="{{ url_for('static', filename='js/printer.js') }}"></script>
     <script>
       const receiptForm = document.getElementById("receipt-form");
       const itemsBody = document.getElementById("receipt-items");
@@ -698,78 +708,55 @@
         }
       });
 
-      document.getElementById("print-receipt").addEventListener("click", () => window.print());
-
-      async function bluetoothPrinterCharacteristic() {
-        const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: [0x180f, 0x180a, 0xff00, 0xfee7, "0000ffe0-0000-1000-8000-00805f9b34fb"]
+      function liveReceiptPayload() {
+        const items = Array.from(document.querySelectorAll("#preview-items tr")).map((row) => {
+          const cells = row.querySelectorAll("td");
+          return {
+            name: cells[1] ? cells[1].textContent.trim() : "",
+            quantity: cells[2] ? cells[2].textContent.trim() : "",
+            rate: cells[3] ? cells[3].textContent.trim() : "",
+            amount: cells[5] ? cells[5].textContent.trim() : ""
+          };
         });
-        const server = await device.gatt.connect();
-        const services = await server.getPrimaryServices();
-        for (const service of services) {
-          const characteristics = await service.getCharacteristics();
-          const writable = characteristics.find((characteristic) =>
-            characteristic.properties.write || characteristic.properties.writeWithoutResponse
-          );
-          if (writable) return writable;
-        }
-        throw new Error("No writable Bluetooth printer service was found.");
+        return {
+          business: {
+            name: {{ business_info.name|tojson }},
+            representative: {{ business_info.representative|tojson }},
+            phone: {{ business_info.phone|tojson }},
+            address: {{ business_info.address|tojson }}
+          },
+          receiptId: document.getElementById("preview-receipt-no").textContent.trim(),
+          date: document.getElementById("preview-date").textContent.trim(),
+          customer: document.getElementById("preview-customer").textContent.trim(),
+          paymentMethod: document.getElementById("preview-payment").textContent.trim(),
+          items: items,
+          subtotal: document.getElementById("preview-subtotal").textContent.trim(),
+          total: document.getElementById("preview-total").textContent.trim(),
+          paid: document.getElementById("preview-paid").textContent.trim(),
+          balance: document.getElementById("preview-balance").textContent.trim(),
+          footer: "Thank you for your business."
+        };
       }
 
-      function escPosText(text) {
-        return new TextEncoder().encode(text);
-      }
-
-      function concatBytes(parts) {
-        const size = parts.reduce((sum, part) => sum + part.length, 0);
-        const output = new Uint8Array(size);
-        let offset = 0;
-        parts.forEach((part) => {
-          output.set(part, offset);
-          offset += part.length;
-        });
-        return output;
-      }
-
-      async function letterheadRaster() {
-        return escPosText(
-          "{{ business_info.name }}\n" +
-          "Contact / Representative: {{ business_info.representative }}\n" +
-          "Phone: {{ business_info.phone }}\n" +
-          "{{ business_info.address }}\n\n"
-        );
-      }
-
-      document.getElementById("bluetooth-print-receipt").addEventListener("click", async () => {
-        if (!navigator.bluetooth) {
-          receiptFeedback.textContent = "Bluetooth printing is not supported by this browser. Use Chrome/Edge on HTTPS or localhost.";
-          return;
-        }
-        try {
-          receiptFeedback.textContent = "Choose a Bluetooth printer...";
-          const characteristic = await bluetoothPrinterCharacteristic();
-          const raster = await letterheadRaster();
-          const items = getItems();
-          const total = document.getElementById("preview-total").textContent;
-          const customer = customerInput.value.trim() || "Walk-in Customer";
-          const text = concatBytes([
-            new Uint8Array([0x1b, 0x40, 0x1b, 0x61, 0x01]),
-            raster,
-            escPosText(`\nINVOICE ${document.getElementById("preview-receipt-no").textContent}\nCustomer: ${customer}\n`),
-            escPosText(items.map((item) => `${item.name || "Item"}  ${item.quantity} x ${money(item.price)} = ${money(item.amount)}`).join("\n")),
-            escPosText(`\nTOTAL: NGN ${total}\nThank you.\n\n\n`)
-          ]);
-          for (let offset = 0; offset < text.length; offset += 20) {
-            const chunk = text.slice(offset, offset + 20);
-            if (characteristic.properties.writeWithoutResponse) await characteristic.writeValueWithoutResponse(chunk);
-            else await characteristic.writeValue(chunk);
-          }
-          receiptFeedback.textContent = "Sent receipt to the Bluetooth printer.";
-        } catch (error) {
-          receiptFeedback.textContent = error instanceof Error ? error.message : "Could not print via Bluetooth.";
-        }
+      document.getElementById("receipt-paper-mode").addEventListener("change", (event) => {
+        document.body.dataset.printPaper = event.target.value;
       });
+
+      document.getElementById("print-receipt").addEventListener("click", () =>
+        PrinterAdapter.printReceipt(liveReceiptPayload(), {
+          target: "system",
+          paper: document.getElementById("receipt-paper-mode").value,
+          printTarget: ".receipt-drawer"
+        })
+      );
+      document.getElementById("bluetooth-print-receipt").addEventListener("click", () =>
+        PrinterAdapter.printReceipt(liveReceiptPayload(), { target: "rawbt", paper: document.getElementById("receipt-paper-mode").value })
+          .catch((error) => { receiptFeedback.textContent = error instanceof Error ? error.message : "Could not open RawBT."; })
+      );
+      document.getElementById("share-receipt").addEventListener("click", () =>
+        PrinterAdapter.printReceipt(liveReceiptPayload(), { target: "share" })
+          .catch((error) => { receiptFeedback.textContent = error instanceof Error ? error.message : "Could not share receipt."; })
+      );
 
       const draftStorageKey = "bizledger.receiptDrafts.v1";
       let receiptDrafts = [];

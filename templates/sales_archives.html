@@ -69,7 +69,19 @@
                             <button type="button" class="filter-pill" data-archive-filter="overdue">Overdue <span>{{ overdue_count }}</span></button>
                             <button type="button" class="filter-pill" data-archive-filter="pending">Pending Confirmation <span>{{ pending_count }}</span></button>
                         </div>
+                        <div class="print-controls no-print" aria-label="Receipt printing">
+                            <label for="archive-paper-mode">Paper mode</label>
+                            <select id="archive-paper-mode" class="search-input">
+                                <option value="standard">Standard (A4 / Letter / Auto)</option>
+                                <option value="58mm">58mm Thermal</option>
+                                <option value="80mm">80mm Thermal</option>
+                            </select>
+                            <button type="button" class="archive-reprint-button" id="archive-system-print">Print (Wi-Fi / OS)</button>
+                            <button type="button" class="archive-reprint-button" id="archive-rawbt-print">Print via RawBT</button>
+                            <button type="button" class="archive-reprint-button" id="archive-share-print">Share / Copy</button>
+                        </div>
                     </div>
+                    <section id="archive-printable-receipt" class="printable-receipt" hidden></section>
 
                     <div class="ledger-table-scroll archive-table-scroll">
                         <table class="ledger-data-table archive-data-table">
@@ -89,8 +101,28 @@
                             </thead>
                             <tbody id="archive-receipt-rows">
                                 {% for receipt in receipts %}
+                                <script type="application/json" id="receipt-payload-{{ receipt.id }}">
+                                {{ {
+                                    "business": {
+                                        "name": business_info.name,
+                                        "representative": business_info.representative,
+                                        "phone": business_info.phone,
+                                        "address": business_info.address
+                                    },
+                                    "receiptId": receipt.number,
+                                    "date": receipt.date,
+                                    "customer": receipt.customer,
+                                    "paymentMethod": receipt.mode,
+                                    "items": receipt.details or [],
+                                    "subtotal": receipt.total,
+                                    "total": receipt.total,
+                                    "paid": receipt.paid,
+                                    "balance": receipt.owing,
+                                    "footer": "Thank you for your business."
+                                } | tojson }}
+                                </script>
                                 <tr class="archive-receipt-row" tabindex="0" data-status="{{ receipt.status }}" data-search="{{ (receipt.number ~ ' ' ~ receipt.date ~ ' ' ~ receipt.customer ~ ' ' ~ receipt.mode ~ ' ' ~ (receipt.created_by or '')) | lower }}" title="Click to expand receipt details">
-                                    <td class="archive-receipt-number">{{ receipt.number }}</td>
+                                    <td class="archive-receipt-number" data-receipt-id="{{ receipt.id }}">{{ receipt.number }}</td>
                                     <td class="archive-date">{{ receipt.date }}</td>
                                     <td class="archive-customer">{{ receipt.customer }}</td>
                                     <td class="number-cell">{{ receipt["items"] }}</td>
@@ -174,23 +206,73 @@
         });
       });
 
+      let selectedArchivePayload = null;
+
+      function payloadForReceipt(receiptId) {
+        const script = document.getElementById(`receipt-payload-${receiptId}`);
+        return script ? JSON.parse(script.textContent) : null;
+      }
+
+      function firstArchivePayload() {
+        const script = document.querySelector('script[type="application/json"][id^="receipt-payload-"]');
+        return script ? JSON.parse(script.textContent) : null;
+      }
+
+      function escapeArchiveHtml(value) {
+        const element = document.createElement("div");
+        element.textContent = value == null ? "" : String(value);
+        return element.innerHTML;
+      }
+
+      function renderArchivePrintable(payload) {
+        const area = document.getElementById("archive-printable-receipt");
+        const items = (payload.items || []).map((item) =>
+          `<tr><td>${escapeArchiveHtml(item.name || item.description || "Item")}</td><td>${escapeArchiveHtml(item.quantity || "")}</td><td>${escapeArchiveHtml(item.amount || "")}</td></tr>`
+        ).join("");
+        area.innerHTML = `
+          <header class="invoice-header"><div><strong>${escapeArchiveHtml(payload.business.name)}</strong><br>${escapeArchiveHtml(payload.business.address)}<br>${escapeArchiveHtml(payload.business.phone)}</div><h1>RECEIPT</h1></header>
+          <p><strong>${escapeArchiveHtml(payload.receiptId)}</strong> · ${escapeArchiveHtml(payload.date)}<br>Customer: ${escapeArchiveHtml(payload.customer)}<br>Payment: ${escapeArchiveHtml(payload.paymentMethod)}</p>
+          <table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>${items}</tbody></table>
+          <p><strong>Total: ${escapeArchiveHtml(payload.total)}</strong><br>Paid: ${escapeArchiveHtml(payload.paid)}<br>Balance: ${escapeArchiveHtml(payload.balance)}</p>
+          <footer>${escapeArchiveHtml(payload.footer || "")}</footer>`;
+        area.hidden = false;
+      }
+
       document.querySelectorAll("[data-print-invoice]").forEach((button) => {
         button.addEventListener("click", () => {
           const row = button.closest("tr");
-          const cells = row.querySelectorAll("td");
-          const printWindow = window.open("", "_blank", "width=900,height=700");
-          if (!printWindow) return;
-          printWindow.document.write(`<!doctype html><html><head><title>Invoice ${cells[0].textContent}</title>          <style>
-            body{font-family:Arial,sans-serif;color:#172033;padding:48px}.invoice-head{display:flex;justify-content:space-between;border-bottom:2px solid #172033;padding-bottom:20px}h1{margin:0}.meta{margin:30px 0}table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #ddd;text-align:left}.amount{text-align:right}.total{font-size:20px;font-weight:bold}
-          </style></head><body><div class="invoice-head"><div><strong>{{ business_info.name }}</strong><br>Contact / Representative: {{ business_info.representative }}<br>Phone: {{ business_info.phone }}<br>{{ business_info.address }}</div><h1>INVOICE</h1></div>
-          <div class="meta"><strong>${cells[0].textContent}</strong><br>${cells[1].textContent}<br>${cells[2].textContent}</div>
-          <table><thead><tr><th>Receipt</th><th>Items</th><th>Mode</th><th class="amount">Total</th><th class="amount">Paid</th><th class="amount">Owing</th></tr></thead>
-          <tbody><tr><td>${cells[0].textContent}</td><td>${cells[3].textContent}</td><td>${cells[4].textContent}</td><td class="amount">₦${cells[5].textContent}</td><td class="amount">₦${cells[6].textContent}</td><td class="amount">${cells[7].textContent === "—" ? "—" : "₦" + cells[7].textContent}</td></tr></tbody></table>
-          <p class="total">Total: ₦${cells[5].textContent}</p></body></html>`);
-          printWindow.document.close();
-          printWindow.focus();
-          printWindow.setTimeout(() => printWindow.print(), 250);
+          const receiptId = row.querySelector("[data-receipt-id]").dataset.receiptId;
+          selectedArchivePayload = payloadForReceipt(receiptId);
+          if (!selectedArchivePayload) return;
+          renderArchivePrintable(selectedArchivePayload);
+          PrinterAdapter.printReceipt(selectedArchivePayload, {
+            target: "system",
+            paper: document.getElementById("archive-paper-mode").value,
+            printTarget: "#archive-printable-receipt"
+          });
         });
+      });
+
+      document.getElementById("archive-system-print").addEventListener("click", () => {
+        selectedArchivePayload = selectedArchivePayload || firstArchivePayload();
+        if (!selectedArchivePayload) return;
+        renderArchivePrintable(selectedArchivePayload);
+        PrinterAdapter.printReceipt(selectedArchivePayload, {
+          target: "system",
+          paper: document.getElementById("archive-paper-mode").value,
+          printTarget: "#archive-printable-receipt"
+        });
+      });
+      document.getElementById("archive-rawbt-print").addEventListener("click", () => {
+        const payload = selectedArchivePayload || firstArchivePayload();
+        if (payload) PrinterAdapter.printReceipt(payload, { target: "rawbt" });
+      });
+      document.getElementById("archive-share-print").addEventListener("click", () => {
+        const payload = selectedArchivePayload || firstArchivePayload();
+        if (payload) PrinterAdapter.printReceipt(payload, { target: "share" }).catch((error) => window.alert(error.message));
+      });
+      document.getElementById("archive-paper-mode").addEventListener("change", (event) => {
+        document.body.dataset.printPaper = event.target.value;
       });
 
       document.querySelectorAll("[data-confirm-action]").forEach((button) => {
@@ -244,6 +326,7 @@
       });
 
     </script>
+    <script src="{{ url_for('static', filename='js/printer.js') }}"></script>
     <script src="/static/navigation.js"></script>
 </body>
 </html>
